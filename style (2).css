@@ -1,0 +1,13 @@
+:root{--night:#17132b;--stone:#4a4466;--bone:#f2e9d0;--gold:#ffc247;--arc:#5ce1e6}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--night);color:var(--bone);font:18px 'Pixelify Sans',monospace}
+canvas#bg{position:fixed;inset:0;image-rendering:pixelated}
+#ui{position:relative;height:100%;overflow:auto;display:flex;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);transition:opacity .25s}
+#ui.fade{opacity:0}
+.panel{margin:auto;width:min(360px,100%);display:grid;gap:8px;text-align:center;padding:16px 0}
+.logo{width:100%;image-rendering:pixelated}
+button{font:inherit;color:var(--bone);background:var(--night);border:0;padding:10px;cursor:pointer;box-shadow:0 0 0 3px var(--stone),0 6px 0 3px #0008}
+button:hover,button:focus-visible{outline:0;background:var(--stone);box-shadow:0 0 0 3px var(--gold),0 6px 0 3px #0008;color:var(--gold)}
+.bar{height:18px;border:3px solid var(--bone);padding:2px}
+.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--arc) 0 8px,transparent 8px 10px)}
+.box{background:var(--night);padding:16px;box-shadow:0 0 0 3px var(--stone)}
