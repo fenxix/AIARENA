@@ -2,6 +2,7 @@ import { createBackground } from './background.js';
 import { makeLogo } from './pixel.js';
 import { go } from './screens.js';
 import './menu.js';
+import './battle.js';
 
 const TIPS = ['Каждый боец думает по-своему.', 'Баланс не ограничивает фантазию.', 'Новый боец не требует менять движок.'];
 const ui = document.getElementById('ui');

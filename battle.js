@@ -1,0 +1,59 @@
+import { register, go, button } from './screens.js';
+import { World, STEP } from './engine.js';
+import { FIGHTERS, ARENAS, setup } from './fighters.js';
+import { addFx, stepFx, fitCamera, draw } from './view.js';
+
+const make = (tag, props) => Object.assign(document.createElement(tag), props);
+function select(data, value) {
+  const s = make('select');
+  s.append(...Object.entries(data).map(([k, v]) => new Option(v.name, k)));
+  s.value = value; return s;
+}
+
+register('battle', el => {
+  el.classList.add('wide');
+  const canvas = make('canvas', { className: 'field' }), ctx = canvas.getContext('2d');
+  const a = select(FIGHTERS, 'knight'), b = select(FIGHTERS, 'mage'), arena = select(ARENAS, 'stone');
+  const all = make('input', { type: 'checkbox' }), label = make('label', { textContent: ' Все четверо' });
+  label.prepend(all);
+  const hud = make('p');
+  let world, fx, cam, shake, paused = true, locked = false, last, acc = 0;
+
+  function restart(run = true) {
+    world = new World(ARENAS[arena.value], Date.now() % 2147483646 + 1);
+    setup(world, all.checked ? Object.keys(FIGHTERS) : [a.value, b.value]);
+    fx = []; shake = 0; cam = null; paused = !run; pause.textContent = 'Пауза';
+  }
+  const pause = button('Пауза', () => { paused = !paused; pause.textContent = paused ? 'Продолжить' : 'Пауза'; });
+  const lock = button('Камера: следит', () => { locked = !locked; lock.textContent = locked ? 'Камера: закреплена' : 'Камера: следит'; });
+  [a, b, arena, all].forEach(s => (s.onchange = () => restart(false)));
+  el.append(a, b, arena, label, button('Начать бой заново', () => restart()), canvas, hud, pause, lock, button('В меню', () => go('menu')));
+  restart(false);
+
+  function frame(ms) {
+    if (!canvas.isConnected) return;
+    const dt = Math.min(.1, (ms - (last ?? ms)) / 1000); last = ms;
+    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam = null; }
+    if (!paused) {
+      for (acc += dt; acc >= STEP; acc -= STEP) {
+        if (!world.over) world.update();
+        for (const e of world.events.splice(0)) {
+          addFx(fx, e);
+          if (e.type === 'death' || (e.type === 'burst' && e.size > 15)) shake = 6;
+        }
+        fx = stepFx(fx, STEP); shake *= .9;
+      }
+    }
+    const alive = world.fighters().filter(f => f.hp > 0);
+    const goal = locked || !alive.length ? { x: world.arena.w / 2, y: world.arena.h / 2, zoom: Math.min(w / world.arena.w, h / world.arena.h) } : fitCamera(alive, w, h, world.arena);
+    cam ??= goal;
+    for (const k in cam) cam[k] += (goal[k] - cam[k]) * Math.min(1, dt * 4);
+    draw(ctx, world, fx, cam, shake);
+    const text = world.fighters().map(f => `${f.def.name}: ${Math.ceil(f.hp)} HP, ${f.error ? 'ошибка: ' + f.error : [f.state, ...Object.keys(f.status)].join(', ')}`).join('\n')
+      + (world.over ? `\nПобедитель: ${alive[0]?.def.name ?? 'ничья'}` : '');
+    if (hud.textContent !== text) hud.textContent = text;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+});

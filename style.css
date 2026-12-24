@@ -11,3 +11,7 @@ button:hover,button:focus-visible{outline:0;background:var(--stone);box-shadow:0
 .bar{height:18px;border:3px solid var(--bone);padding:2px}
 .bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--arc) 0 8px,transparent 8px 10px)}
 .box{background:var(--night);padding:16px;box-shadow:0 0 0 3px var(--stone)}
+.panel.wide{width:min(720px,100%);grid-template-columns:minmax(0,1fr)}
+.field{width:100%;height:min(55vh,450px);image-rendering:pixelated}
+select{font:inherit;padding:8px;background:var(--night);color:var(--bone)}
+.wide p{white-space:pre-line}

@@ -7,7 +7,7 @@ const count = key => { try { return JSON.parse(localStorage.getItem(key))?.lengt
 register('menu', el => {
   const stats = document.createElement('p');
   stats.textContent = `Бойцов: ${count('arena.fighters')}. Боёв: ${count('arena.battles')}.`;
-  el.append(makeLogo(), ...ITEMS.map(([name, stage]) => button(name, () => go('soon', { name, stage }))), stats);
+  el.append(makeLogo(), ...ITEMS.map(([name, stage]) => button(name, () => name === 'ARENA' ? go('battle') : go('soon', { name, stage }))), stats);
 });
 
 register('soon', (el, { name, stage }) => {
@@ -19,6 +19,7 @@ register('soon', (el, { name, stage }) => {
 
 addEventListener('keydown', e => {
   if (e.key === 'Escape') return go('menu');
+  if (e.target.tagName === 'SELECT') return;
   const list = [...document.querySelectorAll('#ui button')];
   const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
   if (!step || !list.length) return;
