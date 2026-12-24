@@ -51,11 +51,34 @@ register('profile', el => screen(el, async (body, act, status) => {
 }));
 
 register('play', el => screen(el, async (body, act) => {
-  body.append(button('Бой ботов (офлайн)', () => go('battle')));
+  body.append(button('Я против бота', () => go('bot')), button('Бой ботов (офлайн)', () => go('battle')));
   if (!await user()) return body.append(button('Войти в аккаунт', () => go('profile')));
   const code = Object.assign(field('Код из 6 цифр'), { inputMode: 'numeric', maxLength: 6 });
   const enter = async (fn, args) => { room = ok(await sb.rpc(fn, args)); go('room'); };
   body.append(act('Создать комнату', () => enter('create_room')), code, act('Подключиться', () => enter('join_room', { p_code: code.value.trim() })));
+}));
+
+// Бой против бота: без интернета и аккаунта. Ботом управляет ИИ движка
+let lastBot = {};
+register('bot', el => screen(el, async (body, act) => {
+  const items = await loadCollection().catch(() => []);
+  const fighterSelect = value => {
+    const s = make('select');
+    s.append(...Object.entries(FIGHTERS).map(([k, f]) => new Option(f.name, k)), ...items.map(i => new Option(i.manifest.name, 'u:' + i.id)));
+    if ([...s.options].some(o => o.value === value)) s.value = value;
+    return s;
+  };
+  const mine = fighterSelect(lastBot.mine), foe = fighterSelect(lastBot.foe), arena = make('select');
+  arena.append(...Object.entries(ARENAS).map(([k, a]) => new Option(a.name, k)));
+  if (lastBot.arena) arena.value = lastBot.arena;
+  const defOf = key => { const i = items.find(x => 'u:' + x.id === key); return i ? build({ manifest: i.manifest, data: i.data }) : FIGHTERS[key]; };
+  body.append(make('label', { textContent: 'Твой боец' }), mine, make('label', { textContent: 'Боец бота' }), foe, make('label', { textContent: 'Арена' }), arena,
+    act('В бой', async () => {
+      const defs = [mine.value, foe.value].map(defOf);
+      if (defs.some(d => !d)) throw new Error('Не удалось загрузить бойца');
+      lastBot = { mine: mine.value, foe: foe.value, arena: arena.value };
+      const game = startMatch(el, { match: Date.now(), arena: arena.value, defs, isHost: true, bot: true, send: () => {}, exit: () => { game.end(); go('bot'); } });
+    }));
 }));
 
 register('room', el => screen(el, async (body, act, status) => {
@@ -100,7 +123,7 @@ register('room', el => screen(el, async (body, act, status) => {
   body.append(make('p', { textContent: `Код комнаты: ${room.code}` }), button('Скопировать код', () => navigator.clipboard.writeText(room.code)), foeLine, choice, arena, startBtn, button('Покинуть комнату', () => { leave(); go('play'); }));
 }));
 
-function startMatch(el, { match, arena, defs, isHost, send, exit }) {
+function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) {
   const mine = isHost ? 0 : 1, canvas = make('canvas', { className: 'field' }), ctx = canvas.getContext('2d');
   const hud = make('p', { className: 'hud' }), quit = button('Выйти', () => exit());
   const box = make('div', { className: 'match' }, [canvas, hud, quit]);
@@ -110,7 +133,7 @@ function startMatch(el, { match, arena, defs, isHost, send, exit }) {
     FIGHTERS._p0 = defs[0]; FIGHTERS._p1 = defs[1];
     world = new World(ARENAS[arena], match % 2147483646 + 1); setup(world, ['_p0', '_p1']);
     delete FIGHTERS._p0; delete FIGHTERS._p1;
-    world.fighters().forEach(control); me = world.fighters()[0];
+    me = world.fighters()[0]; (bot ? [me] : world.fighters()).forEach(control);
   } else world = mirror(ARENAS[arena], defs);
   const command = cmd => { if (isHost) press(world, me, cmd); else send('input', { match, seq: ++seq, cmd }); };
   const toDir = e => {
