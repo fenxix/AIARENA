@@ -91,6 +91,8 @@ export function build({ manifest: m, data: d }, strict = false) {
     const range = [num(a.range?.[0], 0, 999), num(a.range?.[1], 0, 999, 999)];
     const own = echo && a.type === 'summon' ? (s, i) => s.echoes < 2 && s.dist >= i.min && s.dist <= i.max ? 3 : 0 : pop ? (s, i) => SCORERS[a.type](s, i) * (1 + s.echoes * .3) : null;
     abilities[a.id] = {
+      name: a.name, description: a.description, icon: a.icon,
+      category: a.category || (a.do.some(o => /dash|blink|teleport|leap/.test(o.op)) ? 'dash' : undefined),
       cooldown: num(a.cooldown, .2, 600, 2), cost: num(a.cost, 0, 100), cast: num(typed ? a.cast / 10 : a.cast, 0, 5),
       info: { type: a.type, min: range[0], max: range[1], power: num(a.power, 0, 1e6), sight: !!a.sight,
         // не тратить зря: гравитация уже действует или ещё нет истории для возврата
@@ -144,7 +146,8 @@ ${existing.length ? `Уже есть такие бойцы, не повторя�
 manifest.json: {"id":"латиница-и-дефис","name":"до 40 знаков","author":"","model":"твоя модель","description":"суть идеи","story":"","version":"1.0","apiVersion":2}
 fighter.json: {"color":"#rrggbb","hp","speed" (0–150),"size" (3–12),"defense" (0–1),"pal":{"одна_буква":"#rrggbb"},"parts":{"body" (обязательно),"head","arm","off","back","legs":[0–2 строки]},"brain":{"keep":0–200,"style":"rush|kite|orbit","weights":{type:множитель}},"abilities":[1–20 штук]}
 Часть тела — строка блоков "буква,x,y,w,h" через ";" (w и h до 24, всего до 200 блоков).
-Способность: {"id","name","description","type","cooldown","cost" (энергия 0–100),"cast","range":[мин,макс],"power","sight":true|false,"do":[до 8 действий]}
+Способность: {"id","name","description","type","cooldown","cost" (энергия 0–100),"cast","range":[мин,макс],"power","sight":true|false,"category":"ult|damage|control|support|dash","icon","do":[до 8 действий]}
+ОБЯЗАТЕЛЬНО для каждой способности: category (ровно одна ult; рывки и прыжки — dash) и своя icon — пиксельная картинка способности на сетке 16×16, строка блоков "буква,x,y,w,h" через ";" (буквы из pal, до 60 блоков, крупный читаемый символ, как в мобильных MOBA; фон рисовать не надо). У разных способностей разные иконки.
 type (когда ИИ применяет): ${Object.keys(SCORERS).join(', ')}.
 Действия, других нет (запись {"op":"название",...параметры}):
 ${describe()}`;

@@ -1,3 +1,4 @@
+import { skillRow, ordered } from './skills.js';
 import { register, go, button } from './screens.js';
 import { FIGHTERS } from './fighters.js';
 import { sprite } from './sprites.js';
@@ -78,7 +79,7 @@ register('fighters', (el, message = '') => {
       star.className = it.favorite ? 'star on' : 'star';
       star.ariaLabel = it.favorite ? 'Убрать из избранного' : 'В избранное';
       const abilities = make('details', {}, [make('summary', { textContent: `Способности: ${it.data.abilities.length}` }),
-        ...it.data.abilities.map(a => line(`${a.name || a.id} (${a.type}, перезарядка ${a.cooldown} с): ${a.description || ''}`))]);
+        ...(it.def ? ordered(it.def).map(id => skillRow(it.def, id)) : [])]);
       list.append(make('article', { className: 'box' }, [
         make('div', { className: 'frame' }, [...(it.def ? [portrait(it.def)] : []), star]),
         make('h3', { textContent: m.name }),

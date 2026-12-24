@@ -103,3 +103,15 @@ h1{grid-column:1/-1;color:var(--gold);font-size:30px;text-shadow:0 4px 0 #0009;b
 .cards .box{background:linear-gradient(#2a2450,#17132b);box-shadow:0 0 0 3px var(--stone),0 8px 0 3px #0007}
 input,textarea{border:3px solid var(--stone)}
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--stone)}
+.skill{display:flex;gap:10px;align-items:center;text-align:left}
+.skill img{width:56px;height:56px;border:3px solid var(--bone);border-radius:50%;image-rendering:pixelated}
+.skill p{white-space:pre-line;font-size:15px}
+.mdialog{margin:auto;width:min(560px,94vw);max-height:92dvh;overflow:auto;padding:16px;border:0;color:var(--bone);background:var(--night);box-shadow:0 0 0 4px var(--gold);text-align:center}
+.mdialog[open]{display:grid;gap:12px}
+.mdialog::backdrop{background:#0b0818cc}
+.mdialog h2{color:var(--gold)}
+.mdialog.end{background:none;box-shadow:none}
+.mdialog.end h2{font-size:48px}
+.mdialog.dead h2{color:#ff5d6c}
+.mdialog.end::backdrop{background:#000c}
+.pad button[data-s]:not([data-s=dodge]){background-size:cover;image-rendering:pixelated;color:#fff;text-shadow:0 0 4px #000,0 2px 0 #000;font-size:22px}

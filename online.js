@@ -1,3 +1,5 @@
+import { iconUrl } from './skills.js';
+import { skillMenu, ending } from './matchui.js';
 import { register, go, button } from './screens.js';
 import { supabase } from './supabase-client.js';
 import { World, STEP } from './engine.js';
@@ -123,12 +125,12 @@ register('room', el => screen(el, async (body, act, status) => {
   body.append(make('p', { textContent: `Код комнаты: ${room.code}` }), button('Скопировать код', () => navigator.clipboard.writeText(room.code)), foeLine, choice, arena, startBtn, button('Покинуть комнату', () => { leave(); go('play'); }));
 }));
 
-function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) {
+export function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) {
   const mine = isHost ? 0 : 1, canvas = make('canvas', { className: 'field' }), ctx = canvas.getContext('2d');
-  const hud = make('p', { className: 'hud' }), quit = button('Выйти', () => exit());
+  const hud = make('p', { className: 'hud' }), quit = button('Меню', () => skillMenu(box, defs[mine], exit));
   const box = make('div', { className: 'match' }, [canvas, hud, quit]);
   document.body.append(box);
-  let world, me, fx = [], events = [], cam, last, acc = 0, seq = 0, got = 0, sent = 0, heard = performance.now(), dead = false, result = null;
+  let world, me, fx = [], events = [], cam, last, acc = 0, seq = 0, got = 0, sent = 0, heard = performance.now(), dead = false, result = null, ended = false;
   if (isHost) {
     FIGHTERS._p0 = defs[0]; FIGHTERS._p1 = defs[1];
     world = new World(ARENAS[arena], match % 2147483646 + 1); setup(world, ['_p0', '_p1']);
@@ -150,7 +152,7 @@ function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) {
     const { mx, my, aim, held } = pad.state;
     if (isHost) {
       me.input = { mx, my };
-      for (acc += dt; acc >= STEP; acc -= STEP) {
+      for (acc += bot && box.querySelector('dialog[open]') && !ended ? 0 : dt; acc >= STEP; acc -= STEP) {
         if (!world.over) world.update();
         for (const e of world.events.splice(0)) { addFx(fx, e); if (e.type !== 'trail' && e.type !== 'aura' || world.time % .2 < STEP) events.push(e); }
         fx = stepFx(fx, STEP);
@@ -170,11 +172,16 @@ function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) {
         const foe = world.fighters()[1 - mine], d = aim || (foe && { x: foe.x - f.x, y: foe.y - f.y });
         if (d) { const n = Math.hypot(d.x, d.y) || 1; ctx.strokeStyle = aim ? '#ffc247' : '#5ce1e6'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.lineTo(w / 2 + d.x / n * 70 * cam.zoom, h / 2 + d.y / n * 70 * cam.zoom); ctx.stroke(); }
       }
+      if (!ended && (result || f.hp <= 0)) {
+        ended = true;
+        ending(box, result?.winner === mine ? 'win' : result?.winner < 0 ? 'draw' : 'dead', exit);
+      }
+      const icon = (b, id) => { if (id && !b.dataset.icon) { b.dataset.icon = id; b.style.backgroundImage = `url(${iconUrl(defs[mine], id)})`; b.ariaLabel = defs[mine].abilities[id].name || id; } };
       const ult = Math.floor(f.ult || 0), r = pad.pad.querySelector('[data-s=r]'), names = slots(defs[mine]);
-      r.textContent = ult >= 100 ? 'R' : ult + '%'; r.classList.toggle('full', ult >= 100);
+      icon(r, names.r); r.hidden = !names.r; r.textContent = ult >= 100 ? '' : ult + '%'; r.classList.toggle('full', ult >= 100);
       for (const s of ['q', 'e', '1', '2', '3']) {
         const b = pad.pad.querySelector(`[data-s="${s}"]`), cd = f.cd?.[names[s]];
-        b.hidden = !names[s]; b.textContent = cd > 0 ? Math.ceil(cd) : s.toUpperCase();
+        b.hidden = !names[s]; icon(b, names[s]); b.textContent = cd > 0 ? Math.ceil(cd) : '';
         b.style.opacity = names[s] && (cd > 0 || f.energy < (defs[mine].abilities[names[s]].cost || 0)) ? .45 : '';
       }
       hud.textContent = result ? (result.winner < 0 ? 'Ничья' : result.winner === mine ? 'Победа!' : 'Поражение')

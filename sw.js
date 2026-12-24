@@ -1,7 +1,7 @@
-const VERSION = 'db3574cf99';
+const VERSION = '6ea0b90c45';
 const CACHE = 'ai-arena-' + VERSION;
 const FILES = ['./', 'index.html', 'confirm.html', 'style.css', 'loading.css', 'confirm.css', 'manifest.webmanifest', 'logo.webp', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png',
-  ...'actions background battle brains collection confirm loading picker decor engine fighters legacy controls main manual menu nav online snapshot supabase-client supabase-config pack pixel pwa screens sprites timespace utility view'.split(' ').map(n => n + '.js')];
+  ...'actions background battle brains collection confirm loading matchui picker skills decor engine fighters legacy controls main manual menu nav online snapshot supabase-client supabase-config pack pixel pwa screens sprites timespace utility view'.split(' ').map(n => n + '.js')];
 const FONT = 'https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap';
 
 async function install() {

@@ -1,11 +1,18 @@
+import { category } from './skills.js';
 // Ручное управление бойцом. Команды не содержат урона: всё считает движок хоста
 import { lineClear } from './nav.js';
 const STEP = 1 / 60;
+// Каждая категория всегда на своей кнопке: q (внизу) — рывок, r — ульта, e/1 — урон, 2 — контроль, 3 — защита
 export function slots(def) {
-  const ids = Object.keys(def.abilities), r = ids.length > 1 ? [...ids].sort((a, b) => def.abilities[b].cooldown - def.abilities[a].cooldown)[0] : undefined;
-  // остальные способности получают кнопки 1, 2, 3…
-  const [q, e, ...more] = ids.filter(i => i !== r);
-  return { q, e, r, ...Object.fromEntries(more.slice(0, 3).map((id, i) => [String(i + 1), id])) };
+  const ids = Object.keys(def.abilities), cat = i => category(def.abilities[i]);
+  const longest = list => [...list].sort((a, b) => def.abilities[b].cooldown - def.abilities[a].cooldown)[0];
+  const out = { q: ids.find(i => cat(i) === 'dash'), r: ids.find(i => cat(i) === 'ult') };
+  if (!out.r && ids.length > 1) out.r = longest(ids.filter(i => i !== out.q));
+  const left = ids.filter(i => i !== out.q && i !== out.r);
+  const take = c => { const n = left.findIndex(i => cat(i) === c); return n < 0 ? undefined : left.splice(n, 1)[0]; };
+  out.e = take('damage'); out[2] = take('control'); out[3] = take('support'); out[1] = take('damage');
+  for (const k of ['e', '1', '2', '3']) out[k] ??= left.shift();
+  return out;
 }
 export const isMelee = def => Object.values(def.abilities).every(a => a.info?.type !== 'damage' || a.info.max < 40);
 export function control(f) { Object.assign(f, { manual: true, input: { mx: 0, my: 0 }, ult: 0, atkCd: 0, dodgeCd: 0, casts: [], aimDir: { x: f.team ? -1 : 1, y: 0 } }); }
