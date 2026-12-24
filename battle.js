@@ -31,7 +31,7 @@ register('battle', el => {
   [...picks, arena, total].forEach(s => (s.onchange = () => { showPicks(); restart(false); }));
   const side = make('div', { className: 'side' });
   const any = s => { const o = s.options[Math.random() * s.options.length | 0]; s.value = o.value; s.dispatchEvent(new Event('change')); };
-  side.append(button('⚔ Начать бой', () => restart()), button('🎲 Случайный бой', () => { [...picks, arena].forEach(any); restart(); }), pause, lock, hud, total, ...picks, arena, button('В меню', () => go('menu')));
+  side.append(button('Начать бой', () => restart()), button('Случайный бой', () => { [...picks, arena].forEach(any); restart(); }), pause, lock, hud, total, ...picks, arena, button('В меню', () => go('menu')));
   el.append(canvas, side);
   restart(false);
 
@@ -58,7 +58,7 @@ register('battle', el => {
     if (world.over) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#17132bdd'; ctx.fillRect(0, h * .4, w, h * .2);
       ctx.fillStyle = '#ffc247'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${Math.round(h * .09)}px 'Pixelify Sans', monospace`;
-      ctx.fillText(alive[0] ? `🏆 Победил ${alive[0].def.name}` : 'Ничья', w / 2, h / 2, w * .95);
+      ctx.fillText(alive[0] ? `Победил ${alive[0].def.name}` : 'Ничья', w / 2, h / 2, w * .95);
     }
     const text = world.fighters().map(f => `${f.def.name}: ${Math.ceil(f.hp)} HP, ${f.error ? 'ошибка: ' + f.error : [f.state, ...Object.keys(f.status)].join(', ')}`).join('\n')
       + (world.over ? `\nПобедитель: ${alive[0]?.def.name ?? 'ничья'}` : '');

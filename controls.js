@@ -3,7 +3,7 @@ export function createControls(root, canvas, toWorldDir, send) {
   const state = { mx: 0, my: 0, aim: null, held: false }, keys = new Set(), stop = new AbortController(), signal = stop.signal;
   const pad = document.createElement('div');
   pad.className = 'pad';
-  pad.innerHTML = '<div class="stick move"><i></i></div><div class="stick fire"><i></i></div><button data-s="q">Q</button><button data-s="e">E</button><button data-s="r">R</button><button data-s="1">1</button><button data-s="2">2</button><button data-s="3">3</button><button data-s="dodge">⤳</button>';
+  pad.innerHTML = '<div class="stick move"><i></i></div><div class="stick fire"><i></i></div><button data-s="q">Q</button><button data-s="e">E</button><button data-s="r">R</button><button data-s="1">1</button><button data-s="2">2</button><button data-s="3">3</button><button data-s="dodge" aria-label="Уклонение"></button>';
   root.append(pad);
   const use = slot => send({ slot, ax: state.aim?.x ?? 0, ay: state.aim?.y ?? 0 });
   function stick(el, move, end) {
@@ -27,7 +27,7 @@ export function createControls(root, canvas, toWorldDir, send) {
     // порог с запасом, чтобы дрожание пальца не переключало режим
     if (l > (state.aim ? .25 : .45)) state.aim = { x: x / l, y: y / l }; else state.aim = null;
   }, cancelled => { if (!cancelled) use('attack'); state.aim = null; state.held = false; });
-  pad.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); use(b.dataset.s); }));
+  pad.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 150); use(b.dataset.s); }));
   const codes = { KeyQ: 'q', KeyE: 'e', KeyR: 'r', Digit1: '1', Digit2: '2', Digit3: '3', Space: 'dodge' };
   const keyMove = () => { state.mx = keys.has('KeyD') - keys.has('KeyA'); state.my = keys.has('KeyS') - keys.has('KeyW'); };
   let mouse = null;

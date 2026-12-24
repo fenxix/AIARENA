@@ -1,5 +1,5 @@
-import { iconUrl } from './skills.js';
-import { skillMenu, ending } from './matchui.js';
+import { iconUrl, iconOf } from './skills.js';
+import { skillMenu, ending, paint } from './matchui.js';
 import { register, go, button } from './screens.js';
 import { supabase } from './supabase-client.js';
 import { World, STEP } from './engine.js';
@@ -176,13 +176,16 @@ export function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) 
         ended = true;
         ending(box, result?.winner === mine ? 'win' : result?.winner < 0 ? 'draw' : 'dead', exit);
       }
-      const icon = (b, id) => { if (id && !b.dataset.icon) { b.dataset.icon = id; b.style.backgroundImage = `url(${iconUrl(defs[mine], id)})`; b.ariaLabel = defs[mine].abilities[id].name || id; } };
-      const ult = Math.floor(f.ult || 0), r = pad.pad.querySelector('[data-s=r]'), names = slots(defs[mine]);
-      icon(r, names.r); r.hidden = !names.r; r.textContent = ult >= 100 ? '' : ult + '%'; r.classList.toggle('full', ult >= 100);
-      for (const s of ['q', 'e', '1', '2', '3']) {
-        const b = pad.pad.querySelector(`[data-s="${s}"]`), cd = f.cd?.[names[s]];
-        b.hidden = !names[s]; icon(b, names[s]); b.textContent = cd > 0 ? Math.ceil(cd) : '';
-        b.style.opacity = names[s] && (cd > 0 || f.energy < (defs[mine].abilities[names[s]].cost || 0)) ? .45 : '';
+      const names = slots(defs[mine]), off = f.hp <= 0 || f.status.stun || result;
+      for (const b of pad.pad.querySelectorAll('button')) {
+        const s = b.dataset.s;
+        if (s === 'dodge') { paint(b, iconOf('dodge'), f.dodgeCd, 2.5, off); continue; }
+        const id = names[s], a = defs[mine].abilities[id];
+        b.hidden = !a;
+        if (!a) continue;
+        b.ariaLabel = a.name || id;
+        if (s === 'r') paint(b, iconUrl(defs[mine], id), 0, 1, off, false, Math.floor(f.ult || 0));
+        else paint(b, iconUrl(defs[mine], id), f.cd?.[id], a.cooldown, off, f.energy < (a.cost || 0));
       }
       hud.textContent = result ? (result.winner < 0 ? 'Ничья' : result.winner === mine ? 'Победа!' : 'Поражение')
         : world.fighters().map(p => `${p.def.name}: ${Math.ceil(p.hp)}`).join('  |  ');
