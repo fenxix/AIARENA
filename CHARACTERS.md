@@ -14,7 +14,7 @@ api: self(), damage(id, n, {push, crit}), area(x, y, r, n), shoot({dx, dy, speed
 fx: hit, burst, death, trail, ring, slash, aura, rune.
 
 ## Импорт (этап 4, безопасный режим)
-Формат v2 (manifest.apiVersion: 2) добавляет fly, night, gravity, rewind, terrain, sweep, до 200 блоков и существ без ног; v1 по-прежнему работает. Новая механика: метод в World.api, действие в OPS (pack.js), строка в промпте, тест.
+Формат v2 (manifest.apiVersion: 2) добавляет fly, night, gravity, rewind, terrain, sweep, до 200 блоков и существ без ног; v1 по-прежнему работает. Действия записываются как {"op":"x",...} или {"x":{...}}. Новая механика: registerAction в actions.js (длительные эффекты через api.effect); промпт обновляется сам.
 Сейчас импортируются только данные: manifest.json и fighter.json, код не выполняется. Точный формат и список действий — в промпте раздела CREATOR (pack.js).
 
 ## Будущая папка бойца с кодом (пока не импортируется)

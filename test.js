@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, STEP, validateFighter } from './engine.js';
 import { FIGHTERS, ARENAS, setup } from './fighters.js';
+import { ACTIONS, clean } from './actions.js';
 import { ANIMS, frameAt, fitCamera, addFx, stepFx } from './view.js';
 import { choose, SCORERS } from './utility.js';
 
@@ -112,7 +113,7 @@ test('импорт данных: пример бойца проходит про
     assert.ok(w.fighters().every(f => !f.error), w.fighters().map(f => f.error).join());
   }
   await assert.rejects(readPack(files(EXAMPLE.manifest)), /fighter\.json/);
-  await assert.rejects(readPack(files({ ...EXAMPLE.manifest, apiVersion: 3 }, EXAMPLE.fighter)), /apiVersion/);
+  await assert.rejects(readPack(files({ ...EXAMPLE.manifest, apiVersion: 3 }, EXAMPLE.fighter)), /API 3/);
 });
 
 test('новые механики меняют бой', () => {
@@ -132,4 +133,17 @@ test('формат v2: безногие существа, v1 без новых �
   assert.throws(() => build({ manifest: EXAMPLE.manifest, data }), /apiVersion 2/);
   assert.ok(similar(data, data)); assert.ok(!similar(data, EXAMPLE.fighter));
   assert.match(makePrompt([{ manifest: m, data }]), /Void Reaper/);
+});
+
+test('каждое действие реестра выполняется; ошибки понятны', async () => {
+  for (const name in ACTIONS) { const [w, a, b] = pair(); ACTIONS[name].run(clean({ op: name }), w.api(a), w.view(b), 10, { range: [0, 99] }); run(w, 1); assert.ok(!a.error && !b.error, name); }
+  const manifest = { ...EXAMPLE.manifest, apiVersion: 2 };
+  const data = { ...EXAMPLE.fighter, abilities: [{ id: 'skill', type: 'escape', do: [{ rewind: { seconds: 2 } }] }] };
+  assert.deepEqual(validateFighter(build({ manifest, data })), []);
+  const bad = (change, text) => { const d = structuredClone(data); change(d); assert.throws(() => build({ manifest, data: d }), text); };
+  bad(d => (d.abilities[0].do = [{ warp: {} }]), /Неизвестное действие warp в способности skill/);
+  bad(d => (d.parts.body = 'g,1,1,1,1'), /цветовой ключ g в parts\.body/);
+  bad(d => (d.abilities[0].do[0].rewind.seconds = 'x'), /seconds в rewind/);
+  assert.throws(() => build({ manifest: { ...manifest, apiVersion: 3 }, data }), /API 3 не поддерживается/);
+  await assert.rejects(readPack(new Map([['manifest.json', async () => '{']])), /JSON/);
 });
