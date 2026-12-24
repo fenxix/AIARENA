@@ -23,7 +23,7 @@ const POSE = { attack: [[-3, -2], [3, 2], [2, 2]], cast: [[0, -3], [0, -4]], hit
 const cache = new Map();
 // Возвращает список пикселей [x, y, цвет] для позы
 export function sprite(def, state = 'idle', frame = 0, leg = 0) {
-  const arm = POSE[state]?.[frame % POSE[state].length] || [0, frame % 2], key = `${def.name}|${arm}|${leg}|${state}`;
+  const arm = POSE[state]?.[frame % POSE[state].length] || [0, frame % 2], key = `${def.id || def.name}|${arm}|${leg}|${state}`;
   if (cache.has(key)) return cache.get(key);
   const grid = new Map(), P = def.parts;
   const put = (str, dx = 0, dy = 0) => str?.split(';').forEach(rect => {

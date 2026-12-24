@@ -1,0 +1,73 @@
+import { register, go, button } from './screens.js';
+import { FIGHTERS } from './fighters.js';
+import { sprite } from './sprites.js';
+import { unzip, readPack, build, PROMPT } from './pack.js';
+
+const make = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+let db;
+const open = () => db ||= new Promise((ok, fail) => { const r = indexedDB.open('ai-arena', 1); r.onupgradeneeded = () => r.result.createObjectStore('fighters', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error); });
+const tx = async (mode, act) => { const d = await open(); return new Promise((ok, fail) => { const t = d.transaction('fighters', mode), r = act(t.objectStore('fighters')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => fail(t.error); }); };
+
+export async function loadCollection() {
+  const all = await tx('readonly', s => s.getAll());
+  Object.keys(FIGHTERS).filter(k => k.startsWith('u:')).forEach(k => delete FIGHTERS[k]);
+  const items = all.map(item => {
+    try { const def = build(item); def.id = `${item.id}@${item.added}`; FIGHTERS['u:' + item.id] = def; return { ...item, def }; }
+    catch (e) { return { ...item, error: e.message }; }
+  });
+  try { localStorage.setItem('arena.fighters', JSON.stringify(Object.keys(FIGHTERS))); } catch {}
+  return items.sort((a, b) => !!b.favorite - !!a.favorite);
+}
+
+async function importFiles(list) {
+  const zip = list.length === 1 && /\.zip$/i.test(list[0].name);
+  if (zip && list[0].size > 2e6) throw new Error('ZIP больше 2 МБ');
+  const files = zip ? await unzip(await list[0].arrayBuffer()) : new Map(list.map(f => [f.webkitRelativePath || f.name, () => f.text()]));
+  const pack = await readPack(files), id = pack.manifest.id;
+  const old = await tx('readonly', s => s.get(id));
+  if (old && !confirm(`«${old.manifest.name}» уже есть. Заменить?`)) return 'Импорт отменён';
+  await tx('readwrite', s => s.put({ ...pack, id, added: Date.now(), favorite: old?.favorite }));
+  return `${pack.manifest.name}: проверка пройдена, боец добавлен`;
+}
+
+function portrait(def) {
+  const c = make('canvas', { width: 26, height: 26, className: 'portrait' }), x = c.getContext('2d');
+  for (const [px, py, color] of sprite(def)) { x.fillStyle = color; x.fillRect(px + 2, py + 2, 1, 1); }
+  return c;
+}
+
+register('fighters', (el, message = '') => {
+  el.classList.add('wide');
+  const status = make('p', { textContent: message }), list = make('div', { className: 'cards' });
+  const picker = (label, props) => {
+    const input = make('input', { type: 'file', hidden: true, ...props });
+    input.onchange = async () => {
+      try { go('fighters', await importFiles([...input.files])); }
+      catch (e) { status.textContent = `Не добавлен. ${e.message}`; input.value = ''; }
+    };
+    return make('span', {}, [button(label, () => input.click()), input]);
+  };
+  el.append(picker('Импорт ZIP', { accept: '.zip' }), picker('Выбрать файлы', { accept: '.json', multiple: true }), picker('Выбрать папку', { webkitdirectory: true }), status, list, button('В меню', () => go('menu')));
+  loadCollection().then(items => {
+    if (!items.length) list.textContent = 'Коллекция пуста. Возьмите промпт в разделе CREATOR.';
+    for (const it of items) {
+      const m = it.manifest, line = t => make('p', { textContent: t });
+      const info = make('details', {}, [make('summary', { textContent: 'Подробнее' }),
+        line(m.description || ''), line(m.story || ''), line(`Модель: ${m.model || 'не указана'}. Версия ${m.version || 'не указана'}, API ${m.apiVersion}.`),
+        line(`HP ${it.data.hp}, скорость ${it.data.speed}, защита ${it.data.defense || 0}`),
+        ...it.data.abilities.map(a => line(`${a.name || a.id} (${a.type}, перезарядка ${a.cooldown} с): ${a.description || ''}`))]);
+      const save = change => tx('readwrite', change).then(() => go('fighters'), e => (status.textContent = e.message));
+      list.append(make('article', { className: 'box' }, [...(it.def ? [portrait(it.def)] : []),
+        line(`${m.name} — ${m.author || 'автор не указан'}`), line(it.error || `Готов к бою. Способностей: ${it.data.abilities.length}. Добавлен ${new Date(it.added).toLocaleDateString()}`), info,
+        button(it.favorite ? 'Убрать из избранного' : 'В избранное', () => save(s => s.put({ id: it.id, manifest: m, data: it.data, added: it.added, favorite: !it.favorite }))),
+        button('Удалить', () => confirm(`Удалить «${m.name}»?`) && save(s => s.delete(it.id)))]));
+    }
+  }, e => (status.textContent = `Хранилище недоступно: ${e?.message}`));
+});
+
+register('creator', el => {
+  el.classList.add('wide');
+  const text = make('textarea', { value: PROMPT, readOnly: true, rows: 10 });
+  const copy = button('Скопировать промпт', () => navigator.clipboard.writeText(PROMPT).then(() => (copy.textContent = 'Скопировано'), () => text.select()));
+  el.append(make('p', { textContent: 'Отправьте промпт Claude, ChatGPT или Gemini, сохраните два файла и импортируйте их в FIGHTERS.' }), copy, text, button('В меню', () => go('menu')));
+});

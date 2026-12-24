@@ -14,20 +14,22 @@ register('battle', el => {
   el.classList.add('wide');
   const canvas = make('canvas', { className: 'field' }), ctx = canvas.getContext('2d');
   const a = select(FIGHTERS, 'knight'), b = select(FIGHTERS, 'mage'), arena = select(ARENAS, 'stone');
-  const all = make('input', { type: 'checkbox' }), label = make('label', { textContent: ' Все четверо' });
-  label.prepend(all);
+  const c = select(FIGHTERS, 'assassin'), d = select(FIGHTERS, 'golem'), picks = [a, b, c, d];
+  const total = select({ 2: { name: '2 бойца' }, 3: { name: '3 бойца' }, 4: { name: '4 бойца' } }, '2');
+  const showPicks = () => picks.forEach((s, i) => (s.hidden = i >= +total.value));
+  showPicks();
   const hud = make('p');
   let world, fx, cam, shake, paused = true, locked = false, last, acc = 0;
 
   function restart(run = true) {
     world = new World(ARENAS[arena.value], Date.now() % 2147483646 + 1);
-    setup(world, all.checked ? Object.keys(FIGHTERS) : [a.value, b.value]);
+    setup(world, picks.slice(0, +total.value).map(s => s.value));
     fx = []; shake = 0; cam = null; paused = !run; pause.textContent = 'Пауза';
   }
   const pause = button('Пауза', () => { paused = !paused; pause.textContent = paused ? 'Продолжить' : 'Пауза'; });
   const lock = button('Камера: следит', () => { locked = !locked; lock.textContent = locked ? 'Камера: закреплена' : 'Камера: следит'; });
-  [a, b, arena, all].forEach(s => (s.onchange = () => restart(false)));
-  el.append(a, b, arena, label, button('Начать бой заново', () => restart()), canvas, hud, pause, lock, button('В меню', () => go('menu')));
+  [...picks, arena, total].forEach(s => (s.onchange = () => { showPicks(); restart(false); }));
+  el.append(total, ...picks, arena, button('Начать бой заново', () => restart()), canvas, hud, pause, lock, button('В меню', () => go('menu')));
   restart(false);
 
   function frame(ms) {

@@ -3,6 +3,7 @@ import { makeLogo } from './pixel.js';
 import { go } from './screens.js';
 import './menu.js';
 import './battle.js';
+import { loadCollection } from './collection.js';
 
 const TIPS = ['Каждый боец думает по-своему.', 'Баланс не ограничивает фантазию.', 'Новый боец не требует менять движок.'];
 const ui = document.getElementById('ui');
@@ -17,6 +18,7 @@ tip.textContent = TIPS[Math.random() * TIPS.length | 0];
 // Прогресс отражает реально выполненные задачи
 const tasks = [
   ['Шрифт', () => Promise.race([document.fonts.load("18px 'Pixelify Sans'"), new Promise(r => setTimeout(r, 3000))])],
+  ['Коллекция', () => loadCollection()],
   ['Арена', () => createBackground(document.getElementById('bg'))]
 ];
 for (const [i, [name, run]] of tasks.entries()) {

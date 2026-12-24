@@ -15,3 +15,8 @@ button:hover,button:focus-visible{outline:0;background:var(--stone);box-shadow:0
 .field{width:100%;height:min(55vh,450px);image-rendering:pixelated}
 select{font:inherit;padding:8px;background:var(--night);color:var(--bone)}
 .wide p{white-space:pre-line}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;padding:8px 3px}
+.cards .box{display:grid;gap:10px;align-content:start;overflow-wrap:anywhere}
+.portrait{width:104px;height:104px;margin:auto;image-rendering:pixelated}
+textarea{width:100%;font:14px monospace;padding:8px;background:var(--night);color:var(--bone)}
+[hidden]{display:none!important}

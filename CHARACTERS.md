@@ -13,7 +13,10 @@ api: self(), damage(id, n, {push, crit}), area(x, y, r, n), shoot({dx, dy, speed
 
 fx: hit, burst, death, trail, ring, slash, aura, rune.
 
-## Будущая папка бойца
+## Импорт (этап 4, безопасный режим)
+Сейчас импортируются только данные: manifest.json и fighter.json, код не выполняется. Точный формат и список действий — в промпте раздела CREATOR (pack.js).
+
+## Будущая папка бойца с кодом (пока не импортируется)
 Обязательные: manifest.json (`{"id", "name", "author", "apiVersion": 1, "entry": "character.js"}`) и character.js (экспорт описания). Необязательные: appearance.js, animations.js, abilities.js, intelligence.js, effects.js, assets/, README.md.
 
 Совместимость: принимается только та же apiVersion. `validateFighter(def)` возвращает список плохих полей. Исключение в think, run или on.hit выключает только этого бойца.

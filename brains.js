@@ -2,7 +2,7 @@
 import { choose, incoming } from './utility.js';
 const norm = (x, y) => { const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l }; };
 // Точка в стороне от угрозы, в пределах арены
-function flee(s, p, turn = 0) {
+export function flee(s, p, turn = 0) {
   const a = Math.atan2(s.self.y - p.y, s.self.x - p.x);
   for (const k of [turn, turn + .8, turn - .8, turn + 1.6, turn - 1.6, turn + 2.4]) {
     const q = { x: s.self.x + Math.cos(a + k) * 45, y: s.self.y + Math.sin(a + k) * 45 };

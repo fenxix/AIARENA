@@ -5,6 +5,8 @@ import { FIGHTERS, ARENAS, setup } from './fighters.js';
 import { ANIMS, frameAt, fitCamera, addFx, stepFx } from './view.js';
 import { choose, SCORERS } from './utility.js';
 
+import { readPack, build, EXAMPLE } from './pack.js';
+
 const empty = { w: 200, h: 100, walls: [], surfaces: [] };
 const run = (w, s) => { for (let i = 0; i < s / STEP; i++) w.update(); };
 const dummy = { ...FIGHTERS.knight, think: () => ({}) };
@@ -97,4 +99,18 @@ test('выход из опасной зоны', () => {
   const w = new World(ARENAS.stone), m = w.addFighter(FIGHTERS.mage, 60, 60, 0), k = w.addFighter(dummy, 250, 60, 1);
   w.api(k).zone({ x: 60, y: 60, delay: 1.5, r: 22, damage: 20 }); run(w, 1.3);
   assert.ok(Math.hypot(m.x - 60, m.y - 60) > 26);
+});
+
+test('импорт данных: пример бойца проходит проверку и сражается', async () => {
+  const files = (m, f) => new Map([['x/manifest.json', async () => JSON.stringify(m)], ...(f ? [['x/fighter.json', async () => JSON.stringify(f)]] : [])]);
+  const def = build(await readPack(files(EXAMPLE.manifest, EXAMPLE.fighter)));
+  assert.deepEqual(validateFighter(def), []);
+  for (const foe of Object.values(FIGHTERS)) {
+    const w = new World(ARENAS.stone, 5);
+    w.addFighter(def, 35, 100, 0); w.addFighter(foe, 285, 100, 1);
+    for (let i = 0; i < 3600 && !w.over; i++) { w.update(); w.events.length = 0; }
+    assert.ok(w.fighters().every(f => !f.error), w.fighters().map(f => f.error).join());
+  }
+  await assert.rejects(readPack(files(EXAMPLE.manifest)), /fighter\.json/);
+  await assert.rejects(readPack(files({ ...EXAMPLE.manifest, apiVersion: 2 }, EXAMPLE.fighter)), /apiVersion/);
 });
