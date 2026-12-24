@@ -1,5 +1,5 @@
 import { register, go, button } from './screens.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase-config.js';
+import { supabase } from './supabase-client.js';
 import { World, STEP } from './engine.js';
 import { FIGHTERS, ARENAS, setup } from './fighters.js';
 import { addFx, stepFx, draw } from './view.js';
@@ -13,11 +13,9 @@ const make = (tag, props = {}, kids = []) => { const e = Object.assign(document.
 const field = (placeholder, type = 'text') => make('input', { placeholder, type });
 let sb, recovery = false, room = null;
 async function client() {
-  if (!SUPABASE_URL.startsWith('https://')) throw new Error('Впишите ключи в supabase-config.js');
-  if (!navigator.onLine) throw new Error('Нет соединения с интернетом');
+  const c = await supabase();
   if (sb) return sb;
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
-  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { realtime: { params: { eventsPerSecond: 40 } } });
+  sb = c;
   sb.auth.onAuthStateChange(event => { if (event === 'PASSWORD_RECOVERY') { recovery = true; go('profile'); } });
   return sb;
 }
@@ -42,7 +40,7 @@ register('profile', el => screen(el, async (body, act, status) => {
     const mail = field('Email', 'email'), pass = field('Пароль (от 6 знаков)', 'password'), creds = () => ({ email: mail.value.trim(), password: pass.value });
     return body.append(mail, pass,
       act('Войти', async () => { ok(await sb.auth.signInWithPassword(creds())); go('profile'); }),
-      act('Зарегистрироваться', async () => { const d = ok(await sb.auth.signUp({ ...creds(), options: { emailRedirectTo: location.href.split('#')[0] } })); if (d.session) go('profile'); else status.textContent = 'Подтвердите email по ссылке из письма, затем войдите'; }),
+      act('Зарегистрироваться', async () => { const d = ok(await sb.auth.signUp({ ...creds(), options: { emailRedirectTo: new URL('confirm.html', location.href).href } })); if (d.session) go('profile'); else status.textContent = 'Подтвердите email по ссылке из письма, затем войдите'; }),
       act('Забыли пароль?', async () => { ok(await sb.auth.resetPasswordForEmail(mail.value.trim(), { redirectTo: location.href.split('#')[0] })); status.textContent = 'Письмо отправлено'; }));
   }
   const nick = field('Никнейм');

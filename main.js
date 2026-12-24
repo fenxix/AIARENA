@@ -29,5 +29,5 @@ for (const [i, [name, run]] of tasks.entries()) {
   el.querySelector('i').style.width = `${(i + 1) / tasks.length * 100}%`;
 }
 status.textContent = 'Готово';
-el.append(Object.assign(document.createElement('button'), { textContent: 'Войти на арену', onclick: () => go('menu') }));
+el.append(Object.assign(document.createElement('button'), { textContent: 'Войти на арену', onclick: () => go(location.hash === '#login' ? 'profile' : 'menu') }));
 el.querySelector('button').focus();

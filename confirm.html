@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0818">
+<title>AIARENA: подтверждение почты</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="confirm.css">
+</head>
+<body>
+<main id="confirm" data-state="loading">
+  <p class="brand">AIARENA</p>
+  <canvas id="portal" width="96" height="96" aria-hidden="true"></canvas>
+  <div class="content" aria-live="polite">
+    <h1 id="title">ПРОВЕРЯЕМ ТВОЮ ПОЧТУ</h1>
+    <p id="text">Это займёт несколько секунд</p>
+    <div class="bar" id="bar" role="progressbar" aria-label="Проверка"><i></i></div>
+    <p class="badge" id="badge" hidden>✔ Подтверждено</p>
+    <button id="action" type="button" hidden></button>
+  </div>
+</main>
+<noscript>Включите JavaScript, чтобы подтвердить почту.</noscript>
+<script type="module" src="confirm.js"></script>
+</body>
+</html>

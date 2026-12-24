@@ -1,0 +1,19 @@
+html,body{height:auto;min-height:100%;overflow:auto;background:#0b0818}
+body{background:radial-gradient(90% 60% at 50% 30%,#3b1d72 0,#17132b 45%,#05040b 100%) fixed}
+#confirm{--glow:#8b5cf6;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+#confirm[data-state=success]{--glow:#5ce1e6}
+#confirm[data-state=error]{--glow:#ff5478}
+.brand{font-size:clamp(44px,13vw,88px);font-weight:700;letter-spacing:.06em;line-height:1;text-shadow:0 4px 0 #4c1d95,0 0 28px #8b5cf6}
+#portal{width:min(300px,72vw,38vh);aspect-ratio:1;image-rendering:pixelated;filter:drop-shadow(0 0 22px var(--glow));transition:filter .6s}
+.content{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(520px,100%)}
+h1{font-size:clamp(26px,6.5vw,42px);line-height:1.1;text-wrap:balance}
+#text{max-width:32ch;line-height:1.4;text-wrap:balance}
+#bar{width:min(260px,80%)}
+#bar i{width:40%;animation:scan 1.2s steps(12) infinite alternate}
+.badge{color:var(--arc);border:3px solid var(--arc);padding:4px 14px;box-shadow:0 0 18px #5ce1e688}
+#action{min-width:240px;font-size:clamp(24px,6vw,30px);font-weight:700;padding:16px 28px;margin-top:8px;box-shadow:0 0 0 3px var(--glow),0 6px 0 3px #0008,0 0 30px var(--glow)}
+.content>*,.brand{animation:appear .5s ease-out both}
+@keyframes scan{to{transform:translateX(150%)}}
+@keyframes appear{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){#confirm *{animation:none!important}}
