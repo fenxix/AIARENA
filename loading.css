@@ -1,0 +1,15 @@
+.load{position:fixed;inset:0;z-index:40;display:grid;place-content:center;justify-items:center;gap:10px;padding:16px;text-align:center;overflow:auto;background:radial-gradient(circle,#2b2358f2,#0e0b1cfa);animation:in .35s}
+.load img{max-width:min(320px,60vw);max-height:30vh;object-fit:contain}
+.load h2,.load p{margin:0}
+.load .track{width:min(360px,80vw);height:14px;border:2px solid #7df0ff;overflow:hidden}
+.load .track i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#7df0ff 0 10px,#ff7ad9 10px 20px);transition:width .3s}
+.load .track.unknown i{width:35%;animation:slide 1.1s linear infinite}
+.load small{opacity:.75;min-height:2.6em;max-width:420px}
+.load .spark{position:absolute;bottom:-8px;width:5px;height:5px;background:#7df0ff;animation:rise 6s linear infinite}
+.hero{display:grid;grid-template-columns:repeat(9,min(9px,1.6vh));grid-auto-rows:min(9px,1.6vh)}
+.hero b{background:#7df0ff;box-shadow:0 0 8px #7df0ff;animation:build 2.4s steps(4) infinite alternate both}
+@keyframes in{from{opacity:0}}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+@keyframes rise{to{transform:translateY(-105vh);opacity:0}}
+@keyframes build{from{opacity:.08;transform:translate(var(--x),var(--y))}60%,to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.load,.load *{animation:none!important;transition:none!important}.load .spark{display:none}}

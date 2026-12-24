@@ -2,6 +2,7 @@ import { register, go, button } from './screens.js';
 import { FIGHTERS } from './fighters.js';
 import { sprite } from './sprites.js';
 import { unzip, readPack, build, makePrompt, similar } from './pack.js';
+import { loading } from './loading.js';
 
 const make = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 let db;
@@ -19,15 +20,20 @@ export async function loadCollection() {
   return items.sort((a, b) => !!b.favorite - !!a.favorite);
 }
 
-async function importFiles(list) {
+async function importFiles(list, step, check) {
+  step('Изучаем задумку: читаем файлы…', 0);
   const zip = list.length === 1 && /\.zip$/i.test(list[0].name);
   if (zip && list[0].size > 2e6) throw new Error('ZIP больше 2 МБ');
   const files = zip ? await unzip(await list[0].arrayBuffer()) : new Map(list.map(f => [f.webkitRelativePath || f.name, () => f.text()]));
+  step('Определяем сущность: проверяем бойца…', .25);
   const pack = await readPack(files), id = pack.manifest.id;
+  step('Проверяем боевые характеристики и похожих бойцов…', .5);
   const old = await tx('readonly', s => s.get(id));
   if (old && !confirm(`«${old.manifest.name}» уже есть. Заменить?`)) return 'Импорт отменён';
   const twin = (await tx('readonly', s => s.getAll())).find(o => o.id !== id && similar(o.data, pack.data));
   if (twin && !confirm(`По механикам боец очень похож на «${twin.manifest.name}». Всё равно добавить?`)) return 'Импорт отменён';
+  check();
+  step('Почти готово: сохраняем в коллекцию…', .75);
   await tx('readwrite', s => s.put({ ...pack, id, added: Date.now(), favorite: old?.favorite }));
   return `${pack.manifest.name}: проверка пройдена, боец добавлен`;
 }
@@ -43,14 +49,24 @@ register('fighters', (el, message = '') => {
   const status = make('p', { textContent: message }), list = make('div', { className: 'cards' });
   const picker = (label, props) => {
     const input = make('input', { type: 'file', hidden: true, ...props });
-    input.onchange = async () => {
-      try { go('fighters', await importFiles([...input.files])); }
-      catch (e) { status.textContent = `Не добавлен. ${e.message}`; input.value = ''; }
+    const run = async files => {
+      let cancelled = false;
+      const screen = loading({ title: 'Создаём нового бойца', hero: true, cancel: () => (cancelled = true) });
+      screen.start();
+      try {
+        const text = await importFiles(files, screen.stage, () => { if (cancelled) throw new Error('Импорт отменён'); });
+        if (cancelled) return;
+        await screen.done(text);
+        go('fighters', text);
+      } catch (e) { if (!cancelled) { status.textContent = `Не добавлен. ${e.message}`; screen.fail(status.textContent, () => run(files)); } }
     };
+    input.onchange = () => { const files = [...input.files]; input.value = ''; if (files.length) run(files); };
     return make('span', {}, [button(label, () => input.click()), input]);
   };
   el.append(make('div', { className: 'row' }, [picker('Импорт ZIP', { accept: '.zip' }), picker('Выбрать файлы', { accept: '.json', multiple: true }), picker('Выбрать папку', { webkitdirectory: true }), button('В меню', () => go('menu'))]), status, list);
+  list.textContent = 'Открываем коллекцию…';
   loadCollection().then(items => {
+    list.textContent = '';
     if (!items.length) list.textContent = 'Коллекция пуста. Возьмите промпт в разделе CREATOR.';
     for (const it of items) {
       const m = it.manifest, line = t => make('p', { textContent: t });
