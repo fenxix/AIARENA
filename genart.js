@@ -5,6 +5,7 @@ import { loading } from './loading.js';
 import { build, makePrompt } from './pack.js';
 
 import { cleanSvg, drawArt, zip } from './art.js';
+import { generateError } from './generate-error.js';
 const prompt = idea => makePrompt([]).replace(/ВНЕШНОСТЬ:[\s\S]*?fighter\.json:/, 'fighter:') + `
 
 ИДЕЯ ИГРОКА (главная, следуй ей): ${idea}
@@ -13,8 +14,14 @@ SVG: профессиональный пиксельный спрайт, viewBox
 
 async function generate(idea) {
   const sb = await supabase();
-  const { data, error } = await sb.functions.invoke('generate', { body: { prompt: prompt(idea) } });
-  if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || 'Генератор недоступен. Проверь вход в аккаунт и функцию generate в Supabase.');
+  // getSession сам обновляет истёкший токен; invoke передаёт его в заголовке Authorization
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error('Не выполнен вход. Открой профиль и войди в аккаунт');
+  let timer;
+  const limit = new Promise((_, no) => { timer = setTimeout(() => no(new Error('Превышено время ожидания ответа генератора')), 155000); });
+  const { data, error } = await Promise.race([sb.functions.invoke('generate', { body: { prompt: prompt(idea) } }), limit]).finally(() => clearTimeout(timer));
+  if (error) throw new Error(await generateError(error));
+  if (typeof data?.text !== 'string') throw new Error('Ошибка обработки ответа: сервер не прислал текст бойца');
   return data.text;
 }
 
@@ -39,7 +46,7 @@ register('creator', el => {
   const status = make('p'), result = make('div', { className: 'form' });
   async function run(source) {
     let cancelled = false;
-    const screen = loading({ title: 'Создаём нового бойца', hero: true, cancel: () => (cancelled = true) });
+    const screen = loading({ title: 'Создаём нового бойца', hero: true, limit: 170000, cancel: () => (cancelled = true) });
     screen.start();
     try {
       screen.stage(source ? 'Проверяем бойца…' : 'Придумываем необычное существо и его облик…');
