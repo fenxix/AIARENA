@@ -54,11 +54,12 @@ export function draw(ctx, world, fx, cam, shake) {
   drawDecor(box, world, 'floor');
   world.walls.forEach(w => { box('#0005', w.x + 3, w.y + 3, w.w, w.h); box(a.wall, w.x, w.y, w.w, w.h); box('#fff3', w.x, w.y, w.w, 3); if (w.hp) box('#0006', w.x + w.w / 2, w.y + 3, 1, w.h - 5); });
   drawDecor(box, world, 'props');
+  if (world.night) box('#050314c0', 0, 0, a.w, a.h);
   for (const f of world.fighters().sort((p, q) => p.y - q.y)) {
     const d = f.def, state = f.status.dodge ? 'dodge' : f.state, anim = ANIMS[state], [dx, dy, leg] = frameAt(anim, f.animT || 0);
-    const y = Math.round(f.y) - 19, frame = Math.floor((f.animT || 0) * anim.fps);
+    const lift = f.status.fly ? 12 : 0, y = Math.round(f.y) - 19 - lift, frame = Math.floor((f.animT || 0) * anim.fps);
     box('#0006', f.x - 8, f.y + 2, 16, 3);
-    ctx.save(); ctx.translate(Math.round(f.x), Math.round(f.y));
+    ctx.save(); ctx.translate(Math.round(f.x), Math.round(f.y) - lift);
     if (f.hp <= 0) ctx.rotate(-f.face * Math.min(1.57, f.animT * 5));
     ctx.scale(f.face, 1);
     ctx.globalAlpha = f.hp <= 0 ? .6 : f.status.dodge ? .5 : 1;

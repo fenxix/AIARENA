@@ -2,6 +2,9 @@
 import { SCORERS, choose } from './utility.js';
 import { flee } from './brains.js';
 
+const NEW = ['fly', 'gravity', 'night', 'rewind', 'terrain', 'sweep'];
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
 const need = (ok, file, text) => { if (!ok) throw new Error(`${file}: ${text}`); };
 const num = (v, min, max, d = min) => Math.min(max, Math.max(min, Number.isFinite(v) ? v : d));
 const COLOR = /^#[0-9a-f]{6}$/i, RECT = /^[a-z](,-?\d{1,2},-?\d{1,2},\d{1,2},\d{1,2})$/;
@@ -51,6 +54,12 @@ export async function readPack(files) {
 }
 
 const OPS = {
+  fly: (o, api) => api.fly(num(o.seconds, .5, 5, 3)),
+  night: (o, api) => api.night(num(o.seconds, 1, 8, 5)),
+  gravity: (o, api) => api.gravity(...(Object.hasOwn(DIRS, o.dir) ? DIRS[o.dir] : DIRS.up), num(o.power, 10, 80, 40), num(o.seconds, 1, 6, 3)),
+  rewind: (o, api) => api.rewind(num(o.seconds, .5, 4, 2)),
+  terrain: (o, api, t) => { const p = o.at === 'self' ? api.self() : t; api.terrain({ x: p.x, y: p.y, r: num(o.r, 8, 60, 28), type: o.type === 'mire' ? 'mire' : 'lava', life: num(o.seconds, 1, 10, 5), color: o.color }); },
+  sweep: (o, api, t) => { const s = api.self(); api.sweep({ angle: Math.atan2(t.y - s.y, t.x - s.x), arc: num(o.arc, .5, 6.3, 3), len: num(o.length, 10, 70, 32), damage: num(o.amount, 0, 1e6, 10), color: o.color }); },
   damage: (o, api, t, d, a) => d <= a.range[1] + 6 && api.damage(t.id, num(o.amount, 0, 1e6), { push: num(o.push, 0, 500), crit: num(o.crit, 0, 1) }),
   area: (o, api, t) => { const p = o.at === 'target' ? t : api.self(), r = num(o.r, 1, 200, 20); api.fx('ring', p.x, p.y, o.color, r); api.area(p.x, p.y, r, num(o.amount, 0, 1e6), { push: num(o.push, 0, 500) }); },
   shoot: (o, api, t, d) => { const s = api.self(), n = num(o.count, 1, 8, 1), aim = Math.atan2(t.y - s.y, t.x - s.x); for (let i = 0; i < n; i++) { const g = aim + (i - (n - 1) / 2) * .22; api.shoot({ dx: Math.cos(g), dy: Math.sin(g), speed: num(o.speed, 20, 300, 150), damage: num(o.damage, 0, 1e6), r: num(o.r, 1, 8, 2), color: o.color }); } },
@@ -69,19 +78,20 @@ const OPS = {
 export function build({ manifest: m, data: d }) {
   need(m && typeof m.id === 'string' && /^[\w-]{1,40}$/.test(m.id), 'manifest.json', 'id: латиница, цифры, - и _');
   need(typeof m.name === 'string' && m.name.length <= 40, 'manifest.json', 'name: строка до 40 знаков');
-  need(m.apiVersion === 1, 'manifest.json', 'нужна apiVersion: 1');
+  need(m.apiVersion === 1 || m.apiVersion === 2, 'manifest.json', 'нужна apiVersion 1 или 2');
   const F = 'fighter.json';
   need(d?.pal && Object.values(d.pal).every(c => COLOR.test(c)), F, 'pal: цвета вида #rrggbb');
   const P = d.parts, list = [P?.back, ...(P?.legs || []), P?.body, P?.head, P?.arm, P?.off].filter(Boolean);
-  need(P?.legs?.length === 2 && P.body, F, 'parts: нужны body и две legs');
+  need(P?.body && (!P.legs || Array.isArray(P.legs) && P.legs.length <= 2), F, 'parts: нужен body; legs — не больше двух');
   const rects = list.flatMap(s => String(s).split(';'));
-  need(rects.length <= 80 && rects.every(r => RECT.test(r) && d.pal[r[0]] && r.split(',').slice(3).every(n => n <= 24)), F, 'parts: неверный блок, цвет или больше 80 блоков');
+  need(rects.length <= 200 && rects.every(r => RECT.test(r) && d.pal[r[0]] && r.split(',').slice(3).every(n => n <= 24)), F, 'parts: неверный блок, цвет или больше 200 блоков');
   need(Array.isArray(d.abilities) && d.abilities.length && d.abilities.length <= 20, F, 'abilities: от 1 до 20');
   const abilities = {};
   for (const a of d.abilities) {
     need(a && /^[\w-]{1,30}$/.test(a.id), F, 'у способности нет id');
     need(Object.hasOwn(SCORERS, a.type), F, `${a.id}: type один из ${Object.keys(SCORERS)}`);
     need(Array.isArray(a.do) && a.do.length <= 8 && a.do.every(o => Object.hasOwn(OPS, o?.op) && (!o.color || COLOR.test(o.color))), F, `${a.id}: неизвестное действие или цвет`);
+    need(m.apiVersion === 2 || !a.do.some(o => NEW.includes(o.op)), F, `${a.id}: новые действия требуют apiVersion 2`);
     const range = [num(a.range?.[0], 0, 999), num(a.range?.[1], 0, 999, 999)];
     abilities[a.id] = {
       cooldown: num(a.cooldown, .2, 600, 2), cost: num(a.cost, 0, 100), cast: num(a.cast, 0, 5),
@@ -93,8 +103,13 @@ export function build({ manifest: m, data: d }) {
   return {
     apiVersion: 1, id: m.id, name: m.name, color: COLOR.test(d.color) ? d.color : '#ffc247',
     hp: num(d.hp, 1, 1e6, 100), speed: num(d.speed, 0, 150, 40), size: num(d.size, 3, 12, 5), defense: num(d.defense, 0, 1),
-    pal: { ...d.pal }, parts: P, abilities,
-    think: s => ({ goto: s.sight && s.dist < keep * .7 ? flee(s, s.foe) : s.foe, run: s.dist > 100, use: choose(s, weights) })
+    pal: { ...d.pal }, parts: { ...P, legs: P.legs || [] }, abilities,
+    think: s => {
+      const style = d.brain?.style, danger = style && s.zones.find(z => Math.hypot(z.x - s.self.x, z.y - s.self.y) < z.r + 8);
+      const goto = danger ? flee(s, danger) : style === 'orbit' && s.sight && s.dist < keep + 30 ? flee(s, s.foe, 1.6)
+        : s.sight && s.dist < keep * .7 ? flee(s, s.foe) : s.foe;
+      return { goto, run: !!danger || s.dist > 100, use: choose(s, weights) };
+    }
   };
 }
 
@@ -107,14 +122,37 @@ export const EXAMPLE = {
       { id: 'rift', name: 'Разлом', description: 'Взрыв под врагом', type: 'damage', cooldown: 6, cost: 40, cast: 0.5, range: [0, 160], power: 22, do: [{ op: 'zone', r: 24, damage: 22, delay: 0.7 }] }] }
 };
 
-export const PROMPT = `Создай уникального бойца для AI ARENA (2D пиксельная арена, вид сверху, боец действует сам). Баланс не нужен.
-Верни два файла: manifest.json и fighter.json. Только JSON, код не исполняется.
-Пример:
-manifest.json
-${JSON.stringify(EXAMPLE.manifest)}
-fighter.json
-${JSON.stringify(EXAMPLE.fighter)}
-parts: блоки "цвет,x,y,w,h" на сетке 22×22, лицом вправо, цвет = ключ из pal; части: back, legs[2], body, head, arm, off; всего до 80 блоков, w и h до 24.
-type способности: ${Object.keys(SCORERS).join(', ')}.
-do (до 8 действий): damage{amount,push,crit}, area{at:self|target,r,amount,push}, shoot{damage,speed,r,count,color}, zone{r,damage,delay,color}, field{r,pull,life}, barrier{w,h,hp,life}, summon{count,speed,damage,life}, transform{speed,defense,scale,seconds}, heal{amount (до 60 за раз)}, dash{power}, teleport{offset}, status{who:self|target,name:stun|slow|dodge,seconds}, fx{type:burst|ring|rune,color,size}.
-brain: keep — желаемая дистанция (0 = ближний бой), weights — множители по type.`;
+const IMPULSES = ['нарушение физических законов', 'живой организм и мутации', 'время', 'искажение пространства', 'невозможное оружие', 'арена как оружие', 'абстрактное существо', 'машинная форма жизни', 'управление материей', 'странная биология', 'природное явление', 'полностью свободная фантазия'];
+const ops = data => [...new Set((data.abilities || []).flatMap(a => (a.do || []).map(o => o.op)))];
+// Похожесть механик: доля общих действий при одинаковом стиле поведения
+export function similar(a, b) {
+  const x = ops(a), y = ops(b), same = x.filter(o => y.includes(o)).length;
+  return a.brain?.style === b.brain?.style && same / (new Set([...x, ...y]).size || 1) >= .8;
+}
+export function makePrompt(existing = [], random = Math.random) {
+  let last;
+  try { last = localStorage.getItem('arena.impulse'); } catch {}
+  const list = IMPULSES.filter(i => i !== last), impulse = list[random() * list.length | 0];
+  try { localStorage.setItem('arena.impulse', impulse); } catch {}
+  return `Придумай бойца для AI ARENA: 2D пиксельная арена, вид сверху, боец действует сам. Баланс не нужен.
+
+СНАЧАЛА КОНЦЕПЦИЯ. Не выбирай класс (мечник, маг, танк, ассасин, лучник, «воин огня/льда»). Реши: кто это, откуда, какое у него тело, как движется, какой странный закон с ним связан, как способности усиливают друг друга, какая у него тактика. Если идея сводится к «бьёт X», придумай другую. Не обязательно гуманоид: зверь, механизм, дух, предмет, абстракция.
+Творческий импульс (можно уйти от него): ${impulse}.
+${existing.length ? `Уже есть такие бойцы, не повторяй их идеи и наборы действий:\n${existing.slice(-30).map(f => `- ${f.manifest.name}: ${String(f.manifest.description || '').slice(0, 100)} [${ops(f.data)}; ${f.data.brain?.style || 'rush'}]`).join('\n')}\n` : ''}
+ВНЕШНОСТЬ: чёткий узнаваемый силуэт, свои пропорции, выразительный центр, 40–120 блоков, без шума. Сетка 22×22, лицом вправо.
+
+ОТВЕТ: два файла, только JSON (код не исполняется).
+manifest.json: {"id":"латиница-и-дефис","name":"до 40 знаков","author":"","model":"твоя модель","description":"суть идеи","story":"","version":"1.0","apiVersion":2}
+fighter.json: {"color":"#rrggbb","hp","speed" (0–150),"size" (3–12),"defense" (0–1),"pal":{"одна_буква":"#rrggbb"},"parts":{"body" (обязательно),"head","arm","off","back","legs":[0–2 строки]},"brain":{"keep":0–200,"style":"rush|kite|orbit","weights":{type:множитель}},"abilities":[1–20 штук]}
+Часть тела — строка блоков "буква,x,y,w,h" через ";" (w и h до 24, всего до 200 блоков).
+Способность: {"id","name","description","type","cooldown","cost" (энергия 0–100),"cast","range":[мин,макс],"power","sight":true|false,"do":[до 8 действий]}
+type (когда ИИ применяет): ${Object.keys(SCORERS).join(', ')}.
+Действия, других нет:
+damage{amount,push,crit}; area{at:self|target,r,amount,push}; shoot{damage,speed,r,count,color}; zone{r,damage,delay,color}; field{r,pull,life}; barrier{w,h,hp,life}; summon{count,speed,damage,life}; transform{speed,defense,scale,seconds}; heal{amount≤60}; dash{power}; teleport{offset}; status{who:self|target,name:stun|slow|dodge,seconds}; fx{type:burst|ring|rune,color,size}
+fly{seconds≤5}: полёт над стенами, ближние атаки и удары по площади не достают, снаряды достают
+gravity{dir:up|down|left|right,power 10–80,seconds≤6}: сносит всех нелетающих и снаряды
+night{seconds≤8}: темнота, враги не видят дальше 70, твои прямые удары сильнее
+rewind{seconds≤4}: вернуться туда, где был раньше
+terrain{type:lava|mire,at:self|target,r,seconds,color}: лава ранит врагов, топь замедляет
+sweep{length 10–70,arc 0.5–6.3 рад,amount,color}: гигантское оружие с настоящим хитбоксом по дуге`;
+}

@@ -24,6 +24,8 @@ export class World {
   setState(e, state, t = 0) { if (e.state !== state) e.animT = 0; e.state = state; e.stateT = t; }
   damage(e, amount, { from, push = 0, crit = 0 } = {}) {
     if (!e || e.hp <= 0 || e.status.dodge) return false;
+    if (e.status.fly && (from?.kind === 'minion' || from?.kind === 'fighter' && !from.status.fly)) return false; // до летящего не дотянуться
+    if (this.night && from?.team === this.night.team) amount *= 1.25;
     const r = from?.memory?.results?.[from.acting]; if (r) r.hits++;
     const critical = crit > 0 && this.random() < crit;
     e.hp = Math.max(0, e.hp - Math.max(1, amount * (critical ? 2 : 1) * (1 - (e.mod?.defense ?? e.def.defense ?? 0))));
@@ -35,7 +37,7 @@ export class World {
     return true;
   }
   area(owner, x, y, r, amount, opts = {}) {
-    for (const f of this.fighters()) if (f.team !== owner.team && Math.hypot(f.x - x, f.y - y) <= r + f.r) this.damage(f, amount, { from: { x, y }, ...opts });
+    for (const f of this.fighters()) if (f.team !== owner.team && !f.status.fly && Math.hypot(f.x - x, f.y - y) <= r + f.r) this.damage(f, amount, { from: { x, y }, ...opts });
     this.breakWalls(x, y, r, amount);
   }
   breakWalls(x, y, r, amount) {
@@ -55,6 +57,12 @@ export class World {
     const get = id => this.entities.get(id);
     return Object.freeze({
       self: () => this.view(f),
+      fly: s => { f.status.fly = Math.min(s, 5); },
+      night: s => { this.night = { team: f.team, t: Math.min(s, 8) }; },
+      gravity: (x, y, power, s) => { this.gravity = { x, y, power: Math.min(power, 80), t: Math.min(s, 6) }; },
+      rewind: s => { const p = f.past?.at(-Math.max(1, Math.round(s * 2))) || f.past?.[0]; if (p) { f.x = p.x; f.y = p.y; f.kx = f.ky = 0; } },
+      terrain: ({ x, y, r, type, life, color }) => { this.spawn({ kind: 'terrain', team: f.team, owner: f, x, y, r, type, life: Math.min(life, 10), color, tick: 0 }); },
+      sweep: ({ angle, arc, len, damage, color }) => { this.spawn({ kind: 'blade', owner: f, team: f.team, angle, arc, len, damage, color, t: 0, done: new Set() }); },
       heal: n => { if (f.hp > 0) f.hp = Math.min(f.def.hp, f.hp + Math.min(n, 60)); },
       summon: ({ x = f.x, y = f.y, speed = 40, damage = 2, life = 3 }) => {
         if ([...this.entities.values()].filter(e => e.kind === 'minion' && e.owner === f).length >= 6) return;
@@ -76,7 +84,7 @@ export class World {
   }
   collide(f) {
     const { w, h } = this.arena; let hit = false;
-    for (const o of this.walls) {
+    for (const o of f.status?.fly ? [] : this.walls) {
       const px = clamp(f.x, o.x, o.x + o.w), py = clamp(f.y, o.y, o.y + o.h), d = Math.hypot(f.x - px, f.y - py);
       if (d >= f.r) continue;
       hit = true;
@@ -89,17 +97,21 @@ export class World {
   think(f) {
     const foe = this.fighters().filter(o => o.team !== f.team && o.hp > 0).sort((a, b) => dist(f, a) - dist(f, b))[0];
     if (!foe) return this.setState(f, 'idle');
-    const d = dist(f, foe) || 1, dir = { x: (foe.x - f.x) / d, y: (foe.y - f.y) / d };
+    const d = dist(f, foe) || 1;
+    const blind = this.night && this.night.team !== f.team && d > 70; // ночью чужие видят только рядом
+    if (!blind) f.seen = { x: foe.x, y: foe.y };
+    const target = blind ? { ...this.view(foe), ...(f.seen || { x: this.arena.w / 2, y: this.arena.h / 2 }) } : this.view(foe);
+    const dir = { x: (foe.x - f.x) / d, y: (foe.y - f.y) / d };
     f.face = dir.x < 0 ? -1 : 1;
     const ready = n => !(f.cd[n] > 0);
     const info = d => Object.fromEntries(Object.entries(d.abilities).map(([n, a]) => [n, { ...a.info, cost: a.cost || 0, cast: a.cast || 0 }]));
     const foeAbilities = info(foe.def);
-    const intent = f.def.think({ abilities: info(f.def), foeAbilities, sight: lineClear(this, f, foe),
+    const intent = f.def.think({ abilities: info(f.def), foeAbilities, sight: !blind && lineClear(this, f, foe),
       foeMelee: Object.values(foeAbilities).every(a => a.type !== 'damage' || a.max < 40),
       minions: [...this.entities.values()].filter(e => e.kind === 'minion' && e.owner === f).length,
-      path: (to) => findPath(this, f, to, f.r), self: this.view(f), foe: this.view(foe), dist: d, dir, ready, random: () => this.random(), time: this.time, memory: f.memory,
+      path: (to) => findPath(this, f, to, f.r), self: this.view(f), foe: target, dist: d, dir, ready, random: () => this.random(), time: this.time, memory: f.memory,
       allies: this.fighters().filter(o => o !== f && o.team === f.team && o.hp > 0).map(o => this.view(o)),
-      zones: [...this.entities.values()].filter(e => e.kind === 'zone' && e.owner.team !== f.team).map(({ x, y, r }) => ({ x, y, r })),
+      zones: [...this.entities.values()].filter(e => (e.kind === 'zone' || e.kind === 'terrain' && e.type === 'lava') && e.owner.team !== f.team).map(({ x, y, r }) => ({ x, y, r })),
       shots: [...this.entities.values()].filter(e => e.kind === 'shot' && e.team !== f.team).map(({ x, y, vx, vy }) => ({ x, y, vx, vy })),
       walls: this.walls.map(w => ({ ...w })), arena: { w: this.arena.w, h: this.arena.h } }) || {};
     const a = f.def.abilities[intent.use];
@@ -131,6 +143,7 @@ export class World {
     for (const k in f.cd) f.cd[k] -= STEP;
     for (const k in f.status) if ((f.status[k] -= STEP) <= 0) delete f.status[k];
     if (f.hp <= 0) return;
+    if (!(f.mark > this.time)) { (f.past ||= []).push({ x: f.x, y: f.y }); if (f.past.length > 8) f.past.shift(); f.mark = this.time + .5; }
     f.energy = Math.min(100, f.energy + 8 * STEP);
     if (f.mod && (f.mod.t -= STEP) <= 0) { f.mod = null; f.r = f.def.size; }
     f.x += f.kx * STEP; f.y += f.ky * STEP; f.kx *= .88; f.ky *= .88;
@@ -157,6 +170,16 @@ export class World {
   update() {
     this.time += STEP;
     this.walls = this.walls.filter(w => !w.life || (w.life -= STEP) > 0);
+    if (this.night && (this.night.t -= STEP) <= 0) this.night = null;
+    const g = this.gravity;
+    if (g && (g.t -= STEP) <= 0) this.gravity = null;
+    else if (g) for (const e of this.entities.values()) {
+      if (e.kind === 'shot') { e.vx += g.x * g.power * 3 * STEP; e.vy += g.y * g.power * 3 * STEP; }
+      else if (e.kind === 'fighter' && e.hp > 0 && !e.status.fly) {
+        e.x += g.x * g.power * STEP; e.y += g.y * g.power * STEP; this.collide(e);
+        if (this.random() < .08) this.fx('trail', e.x, e.y, '#b06bff', 2);
+      }
+    }
     for (const e of [...this.entities.values()]) {
       if (e.kind === 'fighter') this.updateFighter(e);
       else if (e.kind === 'shot') {
@@ -171,6 +194,24 @@ export class World {
       } else if (e.kind === 'zone') {
         this.fx('aura', e.x, e.y, e.color, e.r);
         if ((e.life -= STEP) <= 0) { this.area(e.owner, e.x, e.y, e.r, e.damage); this.fx('burst', e.x, e.y, e.color, e.r); e.active = false; }
+      }
+      else if (e.kind === 'terrain') {
+        this.fx('aura', e.x, e.y, e.color, e.r);
+        const hurt = (e.tick -= STEP) <= 0; if (hurt) e.tick = .5;
+        for (const f of this.fighters()) if (f.team !== e.team && f.hp > 0 && !f.status.fly && dist(e, f) < e.r) {
+          if (e.type === 'mire') f.status.slow = Math.max(f.status.slow || 0, .2);
+          else if (hurt) this.damage(f, 3, { from: e });
+        }
+        e.active = (e.life -= STEP) > 0;
+      } else if (e.kind === 'blade') {
+        const o = e.owner; e.t += STEP;
+        const now = e.angle - e.arc / 2 + e.arc * Math.min(1, e.t / .45);
+        if (this.random() < .25) this.fx('slash', o.x, o.y, e.color, e.len, now);
+        for (const f of this.fighters()) {
+          const diff = Math.atan2(f.y - o.y, f.x - o.x) - now;
+          if (f.team !== e.team && f.hp > 0 && !e.done.has(f.id) && dist(o, f) <= e.len + f.r && Math.abs(Math.atan2(Math.sin(diff), Math.cos(diff))) < .35) { e.done.add(f.id); this.damage(f, e.damage, { from: o, push: 90 }); }
+        }
+        e.active = e.t < .45 && o.hp > 0;
       }
       else if (e.kind === 'field') {
         this.fx('aura', e.x, e.y, e.color, e.r * (e.life % .5 + .3));

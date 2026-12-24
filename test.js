@@ -5,7 +5,7 @@ import { FIGHTERS, ARENAS, setup } from './fighters.js';
 import { ANIMS, frameAt, fitCamera, addFx, stepFx } from './view.js';
 import { choose, SCORERS } from './utility.js';
 
-import { readPack, build, EXAMPLE } from './pack.js';
+import { readPack, build, EXAMPLE, makePrompt, similar } from './pack.js';
 
 const empty = { w: 200, h: 100, walls: [], surfaces: [] };
 const run = (w, s) => { for (let i = 0; i < s / STEP; i++) w.update(); };
@@ -112,5 +112,24 @@ test('импорт данных: пример бойца проходит про
     assert.ok(w.fighters().every(f => !f.error), w.fighters().map(f => f.error).join());
   }
   await assert.rejects(readPack(files(EXAMPLE.manifest)), /fighter\.json/);
-  await assert.rejects(readPack(files({ ...EXAMPLE.manifest, apiVersion: 2 }, EXAMPLE.fighter)), /apiVersion/);
+  await assert.rejects(readPack(files({ ...EXAMPLE.manifest, apiVersion: 3 }, EXAMPLE.fighter)), /apiVersion/);
+});
+
+test('новые механики меняют бой', () => {
+  const [w, a, b] = pair({ ...empty, w: 300 }), api = w.api(a), foe = w.api(b);
+  w.api(b).fly(2); api.damage(b.id, 10); api.area(b.x, b.y, 30, 10); assert.equal(b.hp, b.def.hp); delete b.status.fly;
+  const y = b.y; api.gravity(0, -1, 40, 1); run(w, .5); assert.ok(b.y < y - 10); run(w, 1); assert.equal(w.gravity, null);
+  let seen; b.def = { ...dummy, think: s => { seen = s.sight; return {}; } }; a.x = 20; b.x = 200; b.stateT = 0;
+  api.night(3); run(w, .5); assert.equal(seen, false); run(w, 3); assert.equal(seen, true);
+  a.x = 150; api.rewind(4); assert.ok(a.x < 100);
+  b.x = a.x + 30; b.y = a.y; let hp = b.hp; api.sweep({ angle: 0, arc: 2, len: 40, damage: 10, color: '#fff' }); run(w, .6); assert.ok(b.hp < hp);
+  hp = b.hp; api.terrain({ x: b.x, y: b.y, r: 30, type: 'lava', life: 2, color: '#f00' }); run(w, 1); assert.ok(b.hp < hp);
+});
+test('формат v2: безногие существа, v1 без новых действий, сходство и промпт', () => {
+  const m = { ...EXAMPLE.manifest, apiVersion: 2 }, parts = { body: EXAMPLE.fighter.parts.body };
+  const data = { ...EXAMPLE.fighter, parts, abilities: [{ id: 'up', type: 'buff', do: [{ op: 'fly' }] }] };
+  assert.deepEqual(validateFighter(build({ manifest: m, data })), []);
+  assert.throws(() => build({ manifest: EXAMPLE.manifest, data }), /apiVersion 2/);
+  assert.ok(similar(data, data)); assert.ok(!similar(data, EXAMPLE.fighter));
+  assert.match(makePrompt([{ manifest: m, data }]), /Void Reaper/);
 });

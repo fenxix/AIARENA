@@ -1,7 +1,7 @@
 import { register, go, button } from './screens.js';
 import { FIGHTERS } from './fighters.js';
 import { sprite } from './sprites.js';
-import { unzip, readPack, build, PROMPT } from './pack.js';
+import { unzip, readPack, build, makePrompt, similar } from './pack.js';
 
 const make = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 let db;
@@ -26,6 +26,8 @@ async function importFiles(list) {
   const pack = await readPack(files), id = pack.manifest.id;
   const old = await tx('readonly', s => s.get(id));
   if (old && !confirm(`«${old.manifest.name}» уже есть. Заменить?`)) return 'Импорт отменён';
+  const twin = (await tx('readonly', s => s.getAll())).find(o => o.id !== id && similar(o.data, pack.data));
+  if (twin && !confirm(`По механикам боец очень похож на «${twin.manifest.name}». Всё равно добавить?`)) return 'Импорт отменён';
   await tx('readwrite', s => s.put({ ...pack, id, added: Date.now(), favorite: old?.favorite }));
   return `${pack.manifest.name}: проверка пройдена, боец добавлен`;
 }
@@ -67,7 +69,10 @@ register('fighters', (el, message = '') => {
 
 register('creator', el => {
   el.classList.add('wide');
-  const text = make('textarea', { value: PROMPT, readOnly: true, rows: 10 });
-  const copy = button('Скопировать промпт', () => navigator.clipboard.writeText(PROMPT).then(() => (copy.textContent = 'Скопировано'), () => text.select()));
-  el.append(make('p', { textContent: 'Отправьте промпт Claude, ChatGPT или Gemini, сохраните два файла и импортируйте их в FIGHTERS.' }), copy, text, button('В меню', () => go('menu')));
+  const text = make('textarea', { readOnly: true, rows: 10 });
+  const copy = button('Скопировать промпт', () => navigator.clipboard.writeText(text.value).then(() => (copy.textContent = 'Скопировано'), () => text.select()));
+  let mine = [];
+  const fill = () => { text.value = makePrompt(mine); copy.textContent = 'Скопировать промпт'; };
+  fill(); loadCollection().then(items => { mine = items; fill(); }, () => {});
+  el.append(make('p', { textContent: 'Отправьте промпт Claude, ChatGPT или Gemini, сохраните два файла и импортируйте их в FIGHTERS.' }), copy, button('Другая идея', () => fill()), text, button('В меню', () => go('menu')));
 });
