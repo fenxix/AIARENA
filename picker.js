@@ -1,5 +1,6 @@
 import { button } from './screens.js';
 import { FIGHTERS, ARENAS } from './fighters.js';
+import { paintEdge } from './view.js';
 import { portrait } from './collection.js';
 const make = (tag, props) => Object.assign(document.createElement(tag), props);
 
@@ -24,6 +25,7 @@ function preview(a) {
   box(a.floor[0], { x: 0, y: 0, w: a.w, h: a.h });
   a.surfaces.forEach(s => box(s.color, s));
   a.walls.forEach(w => box(a.wall, w));
+  paintEdge((color, bx, y, w, h) => box(color, { x: bx, y, w, h }), a);
   return c;
 }
 function card(value) {
@@ -45,6 +47,7 @@ function enhance(s) {
     b.replaceChildren(...(icon ? [icon] : []), `${s.selectedOptions[0]?.text ?? ''} ▾`);
     b.hidden = s.hidden;
   };
+  s.addEventListener('change', sync);
   s.style.display = 'none'; s.after(b); sync();
   new MutationObserver(sync).observe(s, { attributes: true, attributeFilter: ['hidden'] });
 }

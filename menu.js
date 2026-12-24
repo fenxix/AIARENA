@@ -2,13 +2,14 @@ import { register, go, button } from './screens.js';
 import { logoImage } from './pixel.js';
 
 const ITEMS = ['play', 'fighters', 'creator', 'profile', 'settings'];
+const LABELS = { play: '⚔ Играть', fighters: '🛡 Бойцы', creator: '✨ Создать', profile: '👤 Профиль', settings: '⚙ Настройки' };
 const count = key => { try { return JSON.parse(localStorage.getItem(key))?.length || 0; } catch { return 0; } };
 
 register('menu', el => {
   el.classList.add('menu');
   const stats = document.createElement('p');
   stats.textContent = `Бойцов: ${count('arena.fighters')}. Боёв: ${count('arena.battles')}.`;
-  el.append(logoImage(), ...ITEMS.map(name => button(name.toUpperCase(), () => go(name))), stats);
+  el.append(logoImage(), ...ITEMS.map(name => button(LABELS[name], () => go(name))), stats);
 });
 
 addEventListener('keydown', e => {

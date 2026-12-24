@@ -91,3 +91,15 @@ img.logo{display:block;width:auto;height:auto;max-width:100%;max-height:44dvh;ma
 .choice[hidden]{display:none}
 .choice .portrait{width:36px;height:36px;margin:0}
 .choice .map{width:48px}
+/* Оформление интерфейса */
+button{background:linear-gradient(#3a3263,#221d40);box-shadow:0 0 0 3px var(--stone),inset 0 3px 0 #fff2,inset 0 -4px 0 #0005,0 7px 0 3px #0008;transition:transform .08s}
+button:active{transform:translateY(3px)}
+h1{grid-column:1/-1;color:var(--gold);font-size:30px;text-shadow:0 4px 0 #0009;border-bottom:4px double var(--stone);padding-bottom:6px}
+.panel:not(.menu):not(.battle):not(:has(.logo)){background:#17132bd9;padding:16px;box-shadow:0 0 0 4px var(--stone),0 0 0 8px #0008,0 0 40px #000a;height:max-content}
+.menu button{font-size:22px;min-height:64px}
+.menu button:first-of-type{grid-column:span 2;font-size:30px;background:linear-gradient(#ffd166,#d98a1f);color:#2a1a08}
+.side{background:#17132bd9;box-shadow:0 0 0 3px var(--stone);padding:8px}
+.field{box-shadow:0 0 0 3px var(--stone)}
+.cards .box{background:linear-gradient(#2a2450,#17132b);box-shadow:0 0 0 3px var(--stone),0 8px 0 3px #0007}
+input,textarea{border:3px solid var(--stone)}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--stone)}

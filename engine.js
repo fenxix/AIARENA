@@ -115,7 +115,8 @@ export class World {
       if (d > 0) { f.x = px + (f.x - px) / d * f.r; f.y = py + (f.y - py) / d * f.r; }
       else f.y = f.y < o.y + o.h / 2 ? o.y - f.r : o.y + o.h + f.r;
     }
-    f.x = clamp(f.x, f.r, w - f.r); f.y = clamp(f.y, f.r, h - f.r);
+    f.y = clamp(f.y, f.r, h - f.r);
+    const c = this.arena.cut?.(f.y) || 0; f.x = clamp(f.x, c + f.r, w - c - f.r);
     return hit;
   }
   think(f) {
@@ -214,7 +215,8 @@ export class World {
         e.x += e.vx * STEP; e.y += e.vy * STEP; e.life -= STEP;
         this.fx('trail', e.x, e.y, e.color, e.r);
         const foe = this.fighters().find(f => f.team !== e.team && f.hp > 0 && dist(e, f) < e.r + f.r);
-        const wall = this.walls.some(w => e.x > w.x && e.x < w.x + w.w && e.y > w.y && e.y < w.y + w.h);
+        const c = this.arena.cut?.(e.y) || 0;
+        const wall = e.x < c || e.x > this.arena.w - c || this.walls.some(w => e.x > w.x && e.x < w.x + w.w && e.y > w.y && e.y < w.y + w.h);
         if (foe && e.src?.memory.results?.[e.act] && !foe.status.dodge) e.src.memory.results[e.act].hits++;
         if (foe) this.damage(foe, e.damage, { from: { x: e.x - e.vx, y: e.y - e.vy }, push: e.push });
         if (wall) this.breakWalls(e.x, e.y, e.r, e.damage);

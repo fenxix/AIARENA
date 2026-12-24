@@ -1,6 +1,6 @@
 // A* по сетке с учётом радиуса бойца; карта строится из текущих стен
 const C = 8;
-const blocked = (world, x, y, r) => x < r || y < r || x > world.arena.w - r || y > world.arena.h - r
+const blocked = (world, x, y, r) => x < (world.arena.cut?.(y) || 0) + r || y < r || x > world.arena.w - (world.arena.cut?.(y) || 0) - r || y > world.arena.h - r
   || world.walls.some(w => x > w.x - r && x < w.x + w.w + r && y > w.y - r && y < w.y + w.h + r);
 export function lineClear(world, a, b, pad = 0) {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3) || 1;
