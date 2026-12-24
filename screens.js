@@ -8,7 +8,7 @@ export function go(name, data) {
     const panel = document.createElement('section');
     panel.className = 'panel';
     screens[name](panel, data);
-    const title = { fighters: 'Бойцы', creator: 'Создать бойца', profile: 'Профиль', settings: 'Настройки', play: 'Играть', bot: 'Бой с ботом', room: 'Комната' }[name];
+    const title = { fighters: 'Коллекция', creator: 'Промпт', profile: 'Профиль', settings: 'Настройки', play: 'Играть', bot: 'Бой с ботом', room: 'Комната' }[name];
     if (title) panel.prepend(Object.assign(document.createElement('h1'), { textContent: title }));
     ui.replaceChildren(panel);
     ui.classList.remove('fade');

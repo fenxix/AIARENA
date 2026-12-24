@@ -2,7 +2,7 @@ import { register, go, button } from './screens.js';
 import { logoImage } from './pixel.js';
 
 const ITEMS = ['play', 'fighters', 'creator', 'battle', 'profile', 'settings'];
-const LABELS = { play: 'Играть', fighters: 'Коллекция', creator: 'Создать бойца', battle: 'Арена', profile: 'Профиль', settings: 'Настройки' };
+const LABELS = { play: 'Играть', fighters: 'Коллекция', creator: 'Промпт', battle: 'Арена', profile: 'Профиль', settings: 'Настройки' };
 const count = key => { try { return JSON.parse(localStorage.getItem(key))?.length || 0; } catch { return 0; } };
 
 register('menu', el => {

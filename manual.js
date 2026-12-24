@@ -26,7 +26,7 @@ function aim(w, f, cmd, range, sight) {
     hit = foes.find(({ o, d }) => d <= range + o.r && (!sight || lineClear(w, f, o)));
     dir = hit ? { x: (hit.o.x - f.x) / hit.d, y: (hit.o.y - f.y) / hit.d } : f.aimDir;
   }
-  f.aimDir = dir; f.face = dir.x < 0 ? -1 : 1;
+  f.aimDir = dir; if (Math.abs(dir.x) > .15) f.face = dir.x < 0 ? -1 : 1;
   const d = hit ? hit.d : Math.min(range, 90);
   return { dir, target: hit ? w.view(hit.o) : { id: -1, x: f.x + dir.x * d, y: f.y + dir.y * d, status: [] } };
 }
@@ -71,6 +71,6 @@ export function manualStep(w, f) {
     const k = Math.min(1, len) / len, speed = Math.max(30, f.def.speed) * (f.status.slow ? .5 : 1) * (f.mod?.speed || 1)
       * (w.arena.surfaces.find(s => f.x > s.x && f.x < s.x + s.w && f.y > s.y && f.y < s.y + s.h)?.speed || 1);
     f.x += f.input.mx * k * speed * STEP; f.y += f.input.my * k * speed * STEP;
-    if (f.stateT <= 0) { f.face = f.input.mx < 0 ? -1 : 1; f.aimDir = { x: f.input.mx / len, y: f.input.my / len }; w.setState(f, 'run'); }
+    if (f.stateT <= 0) { if (Math.abs(f.input.mx) > len * .3) f.face = f.input.mx < 0 ? -1 : 1; f.aimDir = { x: f.input.mx / len, y: f.input.my / len }; w.setState(f, 'run'); }
   } else if (f.stateT <= 0) w.setState(f, 'idle');
 }

@@ -78,15 +78,20 @@ register('fighters', (el, message = '') => {
       const star = button(it.favorite ? '★' : '☆', () => save(s => s.put({ id: it.id, manifest: m, data: it.data, added: it.added, favorite: !it.favorite })));
       star.className = it.favorite ? 'star on' : 'star';
       star.ariaLabel = it.favorite ? 'Убрать из избранного' : 'В избранное';
-      const abilities = make('details', {}, [make('summary', { textContent: `Способности: ${it.data.abilities.length}` }),
-        ...(it.def ? ordered(it.def).map(id => skillRow(it.def, id)) : [])]);
-      list.append(make('article', { className: 'box' }, [
-        make('div', { className: 'frame' }, [...(it.def ? [portrait(it.def)] : []), star]),
-        make('h3', { textContent: m.name }),
-        line(it.error || `HP ${it.data.hp}, скорость ${it.data.speed}, защита ${it.data.defense || 0}`),
-        line([m.description, m.story].filter(Boolean).join('\n\n')), abilities,
-        line(`Автор: ${m.author || 'не указан'}. Модель: ${m.model || 'не указана'}. Версия ${m.version || 'не указана'}, API ${m.apiVersion}.`),
-        button('Удалить', () => confirm(`Удалить «${m.name}»?`) && save(s => s.delete(it.id)))]));
+      const details = () => {
+        const d = make('dialog', { className: 'mdialog' });
+        d.append(make('h2', { textContent: m.name }), ...(it.def ? [portrait(it.def)] : []),
+          line(it.error || `HP ${it.data.hp}, скорость ${it.data.speed}, защита ${it.data.defense || 0}`),
+          line([m.description, m.story].filter(Boolean).join('\n\n')), ...(it.def ? ordered(it.def).map(id => skillRow(it.def, id)) : []),
+          line(`Автор: ${m.author || 'не указан'}. Модель: ${m.model || 'не указана'}. Версия ${m.version || 'не указана'}, API ${m.apiVersion}.`),
+          button('Закрыть', () => d.close()), button('Удалить', () => { if (confirm(`Удалить «${m.name}»?`)) { d.close(); save(s => s.delete(it.id)); } }));
+        d.onclose = () => d.remove(); d.onkeydown = e => e.stopPropagation();
+        el.append(d); d.showModal(); d.scrollTop = 0;
+      };
+      const open = button(m.name, details);
+      open.className = 'open';
+      if (it.def) open.prepend(portrait(it.def));
+      list.append(make('article', { className: 'tile' }, [open, star]));
     }
   }, e => (status.textContent = `Хранилище недоступно: ${e?.message}`));
 });
@@ -98,5 +103,5 @@ register('creator', el => {
   let mine = [];
   const fill = () => { text.value = makePrompt(mine); copy.textContent = 'Скопировать промпт'; };
   fill(); loadCollection().then(items => { mine = items; fill(); }, () => {});
-  el.append(make('p', { textContent: 'Отправьте промпт Claude, ChatGPT или Gemini, сохраните два файла и импортируйте их в FIGHTERS.' }), copy, button('Другая идея', () => fill()), text, button('В меню', () => go('menu')));
+  el.append(button('В меню', () => go('menu')), make('p', { textContent: 'Отправьте промпт Claude, ChatGPT или Gemini, сохраните два файла и импортируйте их в разделе «Коллекция».' }), copy, button('Другая идея', () => fill()), text);
 });

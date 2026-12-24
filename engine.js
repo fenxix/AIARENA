@@ -127,7 +127,7 @@ export class World {
     if (!blind) f.seen = { x: foe.x, y: foe.y };
     const target = blind ? { ...this.view(foe), ...(f.seen || { x: this.arena.w / 2, y: this.arena.h / 2 }) } : this.view(foe);
     const dir = { x: (foe.x - f.x) / d, y: (foe.y - f.y) / d };
-    f.face = dir.x < 0 ? -1 : 1;
+    if (Math.abs(dir.x) > .3) f.face = dir.x < 0 ? -1 : 1;
     const ready = n => !(f.cd[n] > 0);
     const info = d => Object.fromEntries(Object.entries(d.abilities).map(([n, a]) => [n, { ...a.info, cost: a.cost || 0, cast: a.cast || 0 }]));
     const foeAbilities = info(foe.def);

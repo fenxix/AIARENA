@@ -61,7 +61,7 @@ export function draw(ctx, world, fx, cam, shake) {
   ctx.fillStyle = '#17132b'; ctx.fillRect(0, 0, W, H);
   const jitter = () => (Math.random() - .5) * shake;
   const z = cam.zoom >= 1 ? Math.round(cam.zoom) : cam.zoom;
-  ctx.setTransform(z, 0, 0, z, Math.round(W / 2 - cam.x * z + jitter()), Math.round(H / 2 - cam.y * z + jitter()));
+  ctx.setTransform(z, 0, 0, z, Math.round(W / 2 - Math.round(cam.x) * z + jitter()), Math.round(H / 2 - Math.round(cam.y) * z + jitter()));
   const box = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
   for (let y = 0; y < a.h; y += 20) for (let x = 0; x < a.w; x += 20) {
     box(a.floor[(x + y) / 20 % 2], x, y, 20, 20); box('#0002', x + (x * 7 + y) % 17, y + (y * 3 + x) % 15, 2, 1);
