@@ -42,3 +42,23 @@ img.logo{display:block;width:auto;height:auto;max-width:100%;max-height:44dvh;ma
 }
 @keyframes turn{0%,20%{transform:none}70%,100%{transform:rotate(-90deg)}}
 @media (prefers-reduced-motion:reduce){#rotate i{animation:none;transform:rotate(-90deg)}}
+.form{display:grid;gap:12px;width:min(420px,100%);margin:auto;padding:4px}
+.form input,.form select{font:inherit;padding:10px;background:var(--night);color:var(--bone);border:3px solid var(--stone);min-width:0}
+.match{position:fixed;inset:0;z-index:2;background:var(--night);touch-action:none;user-select:none;-webkit-user-select:none}
+.match .field{width:100%;height:100%;touch-action:none}
+.match>button,.hud{position:absolute;top:max(8px,env(safe-area-inset-top))}
+.match>button{right:max(12px,env(safe-area-inset-right))}
+.hud{left:50%;transform:translateX(-50%);background:#17132bcc;padding:6px 10px;white-space:nowrap}
+.pad>*{position:absolute;touch-action:none}
+.stick{width:clamp(100px,30vh,150px);aspect-ratio:1;border-radius:50%;background:#4a446699;border:3px solid var(--bone);bottom:max(16px,env(safe-area-inset-bottom))}
+.stick i{position:absolute;inset:30%;border-radius:50%;background:var(--bone);pointer-events:none}
+.move{left:max(20px,env(safe-area-inset-left))}
+.fire{right:max(20px,env(safe-area-inset-right))}
+.pad button{width:clamp(48px,14vh,70px);aspect-ratio:1;border-radius:50%;padding:0;--x:calc(clamp(100px,30vh,150px) + max(20px,env(safe-area-inset-right)))}
+.pad [data-s=q]{right:calc(var(--x) + 12px);bottom:max(14px,env(safe-area-inset-bottom))}
+.pad [data-s=e]{right:calc(var(--x) - 8px);bottom:calc(clamp(48px,14vh,70px) + 28px)}
+.pad [data-s=r]{width:clamp(64px,19vh,92px);right:max(48px,env(safe-area-inset-right));bottom:calc(clamp(100px,30vh,150px) + 34px)}
+.pad [data-s=r]:not(.full){opacity:.55}
+.pad [data-s=r].full{background:var(--gold);color:var(--night)}
+.pad [data-s=dodge]{left:calc(clamp(100px,30vh,150px) + 36px);bottom:max(14px,env(safe-area-inset-bottom))}
+@media (orientation:portrait) and (pointer:coarse){.match{visibility:hidden}}

@@ -3,6 +3,7 @@ import { logoImage } from './pixel.js';
 import { go } from './screens.js';
 import './menu.js';
 import './pwa.js';
+import './online.js';
 import './battle.js';
 import { loadCollection } from './collection.js';
 

@@ -1,7 +1,7 @@
-const VERSION = '605c46439d';
+const VERSION = '22ec2cc4c5';
 const CACHE = 'ai-arena-' + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'logo.webp', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png',
-  ...'actions background battle brains collection decor engine fighters legacy main menu nav pack pixel pwa screens sprites timespace utility view'.split(' ').map(n => n + '.js')];
+  ...'actions background battle brains collection decor engine fighters legacy controls main manual menu nav online snapshot supabase-config pack pixel pwa screens sprites timespace utility view'.split(' ').map(n => n + '.js')];
 const FONT = 'https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap';
 
 async function install() {

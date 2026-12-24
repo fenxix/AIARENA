@@ -1,4 +1,5 @@
 import { spaceApi, tickFighter } from './timespace.js';
+import { manualStep } from './manual.js';
 import { findPath, lineClear } from './nav.js';
 // Чистая логика без DOM: фиксированный шаг, один seed = один и тот же бой
 export const STEP = 1 / 60;
@@ -32,6 +33,7 @@ export class World {
     if (!e || e.hp <= 0 || e.status.dodge) return false;
     if (e.phase && this.random() < e.phase.chance) { this.fx('ring', e.x, e.y, '#f4f0ea', 10); return false; }
     if (e.status.fly && (from?.kind === 'minion' || from?.kind === 'fighter' && !from.status.fly)) return false; // до летящего не дотянуться
+    if (from?.manual) from.ult = Math.min(100, from.ult + amount * 1.5);
     if (this.night && from?.team === this.night.team) amount *= 1.25;
     const r = from?.memory?.results?.[from.acting]; if (r) r.hits++;
     const critical = crit > 0 && this.random() < crit;
@@ -173,7 +175,8 @@ export class World {
     f.x += f.kx * STEP; f.y += f.ky * STEP; f.kx *= .88; f.ky *= .88;
     f.detour -= STEP; f.stateT -= STEP;
     try {
-      if (f.status.stun) { f.pending = null; this.setState(f, 'hit'); }
+      if (f.manual) manualStep(this, f);
+      else if (f.status.stun) { f.pending = null; this.setState(f, 'hit'); }
       else if (f.stateT <= 0) {
         if (f.pending) {
           const { a, name, target } = f.pending, t = this.entities.get(target);

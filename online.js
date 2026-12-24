@@ -1,0 +1,173 @@
+import { register, go, button } from './screens.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase-config.js';
+import { World, STEP } from './engine.js';
+import { FIGHTERS, ARENAS, setup } from './fighters.js';
+import { addFx, stepFx, draw } from './view.js';
+import { build } from './pack.js';
+import { loadCollection } from './collection.js';
+import { control, press, slots } from './manual.js';
+import { createControls } from './controls.js';
+import { snapshot, mirror } from './snapshot.js';
+
+const make = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const field = (placeholder, type = 'text') => make('input', { placeholder, type });
+let sb, recovery = false, room = null;
+async function client() {
+  if (!SUPABASE_URL.startsWith('https://')) throw new Error('Впишите ключи в supabase-config.js');
+  if (!navigator.onLine) throw new Error('Нет соединения с интернетом');
+  if (sb) return sb;
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { realtime: { params: { eventsPerSecond: 40 } } });
+  sb.auth.onAuthStateChange(event => { if (event === 'PASSWORD_RECOVERY') { recovery = true; go('profile'); } });
+  return sb;
+}
+const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+const user = async () => (await (await client()).auth.getSession()).data.session?.user;
+if (location.hash.includes('type=recovery')) client().catch(() => {});
+
+function screen(el, render) {
+  const status = make('p'), body = make('div', { className: 'form' });
+  const act = (label, fn) => button(label, async () => { status.textContent = '…'; try { await fn(); if (status.textContent === '…') status.textContent = ''; } catch (e) { status.textContent = e.message; } });
+  el.append(body, status, button('В меню', () => go('menu')));
+  render(body, act, status).catch(e => (status.textContent = e.message));
+}
+
+register('profile', el => screen(el, async (body, act, status) => {
+  const me = await user();
+  if (recovery) {
+    const pass = field('Новый пароль', 'password');
+    return body.append(pass, act('Сохранить пароль', async () => { ok(await sb.auth.updateUser({ password: pass.value })); recovery = false; go('profile'); }));
+  }
+  if (!me) {
+    const mail = field('Email', 'email'), pass = field('Пароль (от 6 знаков)', 'password'), creds = () => ({ email: mail.value.trim(), password: pass.value });
+    return body.append(mail, pass,
+      act('Войти', async () => { ok(await sb.auth.signInWithPassword(creds())); go('profile'); }),
+      act('Зарегистрироваться', async () => { const d = ok(await sb.auth.signUp({ ...creds(), options: { emailRedirectTo: location.href.split('#')[0] } })); if (d.session) go('profile'); else status.textContent = 'Подтвердите email по ссылке из письма, затем войдите'; }),
+      act('Забыли пароль?', async () => { ok(await sb.auth.resetPasswordForEmail(mail.value.trim(), { redirectTo: location.href.split('#')[0] })); status.textContent = 'Письмо отправлено'; }));
+  }
+  const nick = field('Никнейм');
+  nick.value = ok(await sb.from('profiles').select('nickname').eq('id', me.id).maybeSingle())?.nickname || '';
+  body.append(make('p', { textContent: me.email }), nick,
+    act('Сохранить никнейм', async () => { ok(await sb.from('profiles').upsert({ id: me.id, nickname: nick.value.trim() })); status.textContent = 'Сохранено'; }),
+    act('Выйти', async () => { ok(await sb.auth.signOut()); go('profile'); }));
+}));
+
+register('play', el => screen(el, async (body, act) => {
+  body.append(button('Бой ботов (офлайн)', () => go('battle')));
+  if (!await user()) return body.append(button('Войти в аккаунт', () => go('profile')));
+  const code = Object.assign(field('Код из 6 цифр'), { inputMode: 'numeric', maxLength: 6 });
+  const enter = async (fn, args) => { room = ok(await sb.rpc(fn, args)); go('room'); };
+  body.append(act('Создать комнату', () => enter('create_room')), code, act('Подключиться', () => enter('join_room', { p_code: code.value.trim() })));
+}));
+
+register('room', el => screen(el, async (body, act, status) => {
+  const me = await user(), isHost = room.host === me.id, id = room.id;
+  const nick = ok(await sb.from('profiles').select('nickname').eq('id', me.id).maybeSingle())?.nickname || 'Игрок';
+  const items = await loadCollection().catch(() => []);
+  const choice = make('select'), arena = make('select', { hidden: !isHost });
+  choice.append(...Object.entries(FIGHTERS).map(([k, f]) => new Option(f.name, k)));
+  arena.append(...Object.entries(ARENAS).map(([k, a]) => new Option(a.name, k)));
+  const myPick = () => { const item = items.find(i => 'u:' + i.id === choice.value); return item ? { pack: { manifest: item.manifest, data: item.data } } : { key: choice.value }; };
+  const foeLine = make('p', { textContent: 'Ждём второго игрока…' });
+  let foe = null, game = null, seq = 0;
+  const channel = sb.channel('room:' + id, { config: { presence: { key: me.id } } });
+  const send = (event, payload) => channel.send({ type: 'broadcast', event, payload });
+  const hello = () => send('hello', { nick, pick: myPick(), host: isHost });
+  const leave = () => { sb.removeChannel(channel); sb.rpc('leave_room', { p_id: id }).then(() => {}); game?.end(); removeEventListener('pagehide', leave); clearInterval(watch); };
+  const watch = setInterval(() => { if (!el.isConnected && !game?.alive()) leave(); }, 500);
+  addEventListener('pagehide', leave);
+  const defOf = pick => pick.pack ? build(pick.pack) : FIGHTERS[pick.key];
+  function start(cfg) {
+    const defs = cfg.picks.map(defOf);
+    if (defs.some(d => !d)) throw new Error('Не удалось загрузить бойца');
+    game = startMatch(el, { ...cfg, defs, isHost, send, exit: () => { leave(); game = null; go('play'); } });
+  }
+  const startBtn = act('Начать матч', async () => {
+    if (!foe) throw new Error('Нет второго игрока');
+    const cfg = { match: Date.now(), arena: arena.value, picks: [myPick(), foe.pick] };
+    start(cfg); await send('start', cfg);
+  });
+  startBtn.hidden = !isHost;
+  channel.on('broadcast', { event: 'hello' }, ({ payload }) => {
+    if (payload.host === isHost) return;
+    const first = !foe; foe = payload;
+    foeLine.textContent = `Соперник: ${String(foe.nick).slice(0, 20)}, боец: ${foe.pick.pack?.manifest.name ?? FIGHTERS[foe.pick.key]?.name}`;
+    if (first) hello();
+  }).on('broadcast', { event: 'start' }, ({ payload }) => { if (!isHost) try { start(payload); } catch (e) { status.textContent = e.message; } })
+    .on('broadcast', { event: 'input' }, ({ payload }) => isHost && game?.input(payload))
+    .on('broadcast', { event: 'state' }, ({ payload }) => !isHost && game?.state(payload))
+    .on('presence', { event: 'leave' }, ({ key }) => { if (key === me.id) return; foe = null; foeLine.textContent = 'Соперник отключился'; game?.lost(); })
+    .subscribe(async s => { if (s === 'SUBSCRIBED') { await channel.track({}); hello(); } else if (s === 'CHANNEL_ERROR') status.textContent = 'Ошибка Realtime'; });
+  choice.onchange = hello;
+  body.append(make('p', { textContent: `Код комнаты: ${room.code}` }), button('Скопировать код', () => navigator.clipboard.writeText(room.code)), foeLine, choice, arena, startBtn, button('Покинуть комнату', () => { leave(); go('play'); }));
+}));
+
+function startMatch(el, { match, arena, defs, isHost, send, exit }) {
+  const mine = isHost ? 0 : 1, canvas = make('canvas', { className: 'field' }), ctx = canvas.getContext('2d');
+  const hud = make('p', { className: 'hud' }), quit = button('Выйти', () => exit());
+  const box = make('div', { className: 'match' }, [canvas, hud, quit]);
+  document.body.append(box);
+  let world, me, fx = [], events = [], cam, last, acc = 0, seq = 0, got = 0, sent = 0, heard = performance.now(), dead = false, result = null;
+  if (isHost) {
+    FIGHTERS._p0 = defs[0]; FIGHTERS._p1 = defs[1];
+    world = new World(ARENAS[arena], match % 2147483646 + 1); setup(world, ['_p0', '_p1']);
+    delete FIGHTERS._p0; delete FIGHTERS._p1;
+    world.fighters().forEach(control); me = world.fighters()[0];
+  } else world = mirror(ARENAS[arena], defs);
+  const command = cmd => { if (isHost) press(world, me, cmd); else send('input', { match, seq: ++seq, cmd }); };
+  const toDir = e => {
+    const f = world.fighters()[mine], b = canvas.getBoundingClientRect(), k = canvas.width / b.width;
+    if (!f || !cam) return null;
+    return { x: ((e.clientX - b.left) * k - canvas.width / 2) / cam.zoom + cam.x - f.x, y: ((e.clientY - b.top) * k - canvas.height / 2) / cam.zoom + cam.y - f.y };
+  };
+  const pad = createControls(box, canvas, toDir, command);
+  function frame(ms) {
+    if (dead) return;
+    const dt = Math.min(.25, (ms - (last ?? ms)) / 1000); last = ms;
+    const k = devicePixelRatio || 1, w = Math.round(canvas.clientWidth * k) || 1, h = Math.round(canvas.clientHeight * k) || 1;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const { mx, my, aim, held } = pad.state;
+    if (isHost) {
+      me.input = { mx, my };
+      for (acc += dt; acc >= STEP; acc -= STEP) {
+        if (!world.over) world.update();
+        for (const e of world.events.splice(0)) { addFx(fx, e); if (e.type !== 'trail' && e.type !== 'aura' || world.time % .2 < STEP) events.push(e); }
+        fx = stepFx(fx, STEP);
+      }
+      if (world.over) result ??= { winner: world.fighters().find(f => f.hp > 0)?.team ?? -1 };
+      if (ms - sent > 66) { sent = ms; send('state', { match, seq: ++seq, ...snapshot(world, events.splice(0).slice(-60)), result }); }
+    } else {
+      if (ms - sent > 66) { sent = ms; send('input', { match, seq: ++seq, move: { mx, my } }); }
+      world.step(dt); fx = stepFx(fx, dt);
+      if (!result && performance.now() - heard > 5000) hud.textContent = 'Нет связи с хостом…';
+    }
+    const f = world.fighters()[mine];
+    if (f) {
+      cam = { x: f.x, y: f.y, zoom: Math.max(1, Math.round(Math.min(w / 220, h / 140))) };
+      draw(ctx, world, fx, cam, 0);
+      if (held) {
+        const foe = world.fighters()[1 - mine], d = aim || (foe && { x: foe.x - f.x, y: foe.y - f.y });
+        if (d) { const n = Math.hypot(d.x, d.y) || 1; ctx.strokeStyle = aim ? '#ffc247' : '#5ce1e6'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.lineTo(w / 2 + d.x / n * 70 * cam.zoom, h / 2 + d.y / n * 70 * cam.zoom); ctx.stroke(); }
+      }
+      const ult = Math.floor(f.ult || 0), r = pad.pad.querySelector('[data-s=r]'), names = slots(defs[mine]);
+      r.textContent = ult >= 100 ? 'R' : ult + '%'; r.classList.toggle('full', ult >= 100);
+      for (const s of ['q', 'e']) { const b = pad.pad.querySelector(`[data-s=${s}]`), cd = f.cd?.[names[s]]; b.hidden = !names[s]; b.textContent = cd > 0 ? Math.ceil(cd) : s.toUpperCase(); }
+      hud.textContent = result ? (result.winner < 0 ? 'Ничья' : result.winner === mine ? 'Победа!' : 'Поражение')
+        : world.fighters().map(p => `${p.def.name}: ${Math.ceil(p.hp)}`).join('  |  ');
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return {
+    alive: () => !dead,
+    input: m => {
+      if (m.match !== match) return;
+      const f = world.fighters()[1];
+      if (m.cmd) press(world, f, m.cmd);
+      else if (m.seq > got) { got = m.seq; const clamp = v => Math.max(-1, Math.min(1, +v || 0)); f.input = { mx: clamp(m.move.mx), my: clamp(m.move.my) }; }
+    },
+    state: s => { if (s.match !== match || s.seq <= got) return; got = s.seq; heard = performance.now(); world.apply(s); s.events.forEach(e => addFx(fx, e)); result = s.result; },
+    lost: () => { if (!result) { dead = true; hud.textContent = 'Соперник отключился. Матч прерван.'; } },
+    end: () => { dead = true; pad.destroy(); box.remove(); }
+  };
+}
