@@ -1,4 +1,5 @@
 import { logoImage } from './pixel.js';
+const GAME = ['Зажигаем факелы на стенах…', 'Подметаем арену перед боем…', 'Расставляем колонны по местам…', 'Точим мечи, протираем посохи…', 'Открываем ворота арены…', 'Трибуны занимают свои места…', 'Совет: на льду бойцы быстрее.', 'Совет: часть стен можно разрушить.'];
 const PHRASES = ['Проверяем, не забыл ли боец свои конечности…', 'Считаем лапы. На всякий случай ещё раз.', 'Уговариваем физику не сходить с ума…', 'Смотрим, в ту ли сторону повёрнута голова…', 'Подбираем характер. Скучные нам не нужны.', 'Учимся красиво проигрывать… шутка!', 'Заряжаем боевой дух…', 'Проверяем, не слишком ли опасен этот товарищ.', 'Ищем слабые места. Надеемся, их нет.', 'Анатомия одобрена! Наверное…', 'Надеваем виртуальные доспехи…', 'Проверяем, умеет ли он держать удар.', 'Объясняем новичку правила арены…', 'Собираем пиксели в правильном порядке…', 'Последняя проверка перед славой!', 'Совет: каждый боец думает по-своему.', 'Совет: новый боец не требует менять движок.'];
 const HERO = ['...###...', '...###...', '....#....', '.#######.', '#.#####.#', '#.#####.#', '..##.##..', '..#...#..', '.##...##.'].join('');
 const make = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -19,7 +20,8 @@ export function loading({ title = '', logo, hero, cancel, limit = 30000 } = {}) 
   for (let i = 0; i < 14; i++) { const s = make('span', { className: 'spark' }); s.style.cssText = `left:${Math.random() * 100}%;animation-delay:${-Math.random() * 6}s`; el.append(s); }
   el.append(head, step, track, pct, note, actions);
   document.body.append(el);
-  const say = () => (note.textContent = PHRASES[Math.random() * PHRASES.length | 0]);
+  const list = hero ? PHRASES : GAME;
+  const say = () => (note.textContent = list[Math.random() * list.length | 0]);
   say();
   const phrases = setInterval(say, 2800);
   let watchdog, api;

@@ -51,11 +51,19 @@ for (const [id, f] of Object.entries(FIGHTERS)) {
 }
 
 export const ARENAS = {
-  stone: { name: 'Каменная арена', w: 320, h: 200, floor: ['#4a4466', '#453f60'], wall: '#8780a8', surfaces: [],
+  stone: { name: 'Каменная арена', note: 'Колонны и разрушаемые блоки', w: 320, h: 200, floor: ['#4a4466', '#453f60'], wall: '#8780a8', surfaces: [],
     walls: [{ x: 150, y: 40, w: 20, h: 30 }, { x: 150, y: 130, w: 20, h: 30 }, { x: 80, y: 92, w: 14, h: 16, hp: 30 }, { x: 226, y: 92, w: 14, h: 16, hp: 30 }] },
-  forest: { name: 'Лесная поляна', w: 320, h: 200, floor: ['#2f5a3f', '#2b533a'], wall: '#1d3b2a',
+  forest: { name: 'Лесная поляна', note: 'Пруд замедляет бойцов', w: 320, h: 200, floor: ['#2f5a3f', '#2b533a'], wall: '#1d3b2a',
     surfaces: [{ x: 120, y: 75, w: 80, h: 50, speed: .6, color: '#2d6a7a' }],
-    walls: [{ x: 60, y: 40, w: 16, h: 16 }, { x: 244, y: 40, w: 16, h: 16 }, { x: 60, y: 144, w: 16, h: 16, hp: 40 }, { x: 244, y: 144, w: 16, h: 16, hp: 40 }] }
+    walls: [{ x: 60, y: 40, w: 16, h: 16 }, { x: 244, y: 40, w: 16, h: 16 }, { x: 60, y: 144, w: 16, h: 16, hp: 40 }, { x: 244, y: 144, w: 16, h: 16, hp: 40 }] },
+  ice: { name: 'Ледяное озеро', note: 'Лёд в центре ускоряет', w: 320, h: 200, floor: ['#5d7f9e', '#577896'], wall: '#d6f1ff',
+    surfaces: [{ x: 70, y: 55, w: 180, h: 90, speed: 1.4, color: '#9fdcef' }],
+    walls: [{ x: 154, y: 20, w: 12, h: 22 }, { x: 154, y: 158, w: 12, h: 22 }] },
+  lava: { name: 'Пепельный разлом', note: 'Вязкий пепел и узкий проход', w: 320, h: 200, floor: ['#3a2830', '#35242c'], wall: '#c4553a',
+    surfaces: [{ x: 130, y: 0, w: 60, h: 70, speed: .6, color: '#7a3a2c' }, { x: 130, y: 130, w: 60, h: 70, speed: .6, color: '#7a3a2c' }],
+    walls: [{ x: 152, y: 0, w: 16, h: 62 }, { x: 152, y: 138, w: 16, h: 62 }] },
+  desert: { name: 'Песчаные руины', note: 'Много укрытий, стены ломаются', w: 320, h: 200, floor: ['#b08a52', '#a9834d'], wall: '#6e5234', surfaces: [],
+    walls: [70, 236].flatMap(x => [35, 92, 149].map(y => ({ x, y, w: 14, h: 16, hp: 35 }))).concat({ x: 148, y: 86, w: 24, h: 28 }) }
 };
 
 export function setup(world, ids) {

@@ -64,7 +64,7 @@ register('bot', el => screen(el, async (body, act) => {
   const items = await loadCollection().catch(() => []);
   const fighterSelect = value => {
     const s = make('select');
-    s.append(...Object.entries(FIGHTERS).map(([k, f]) => new Option(f.name, k)), ...items.map(i => new Option(i.manifest.name, 'u:' + i.id)));
+    s.append(...Object.entries(FIGHTERS).filter(([k]) => !k.startsWith('u:')).map(([k, f]) => new Option(f.name, k)), ...items.map(i => new Option(i.manifest.name, 'u:' + i.id)));
     if ([...s.options].some(o => o.value === value)) s.value = value;
     return s;
   };

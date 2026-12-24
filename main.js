@@ -4,6 +4,7 @@ import './menu.js';
 import { checkUpdate } from './pwa.js';
 import './online.js';
 import './battle.js';
+import './picker.js';
 import { loadCollection } from './collection.js';
 import { loading } from './loading.js';
 

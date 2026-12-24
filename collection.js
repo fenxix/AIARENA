@@ -3,6 +3,7 @@ import { FIGHTERS } from './fighters.js';
 import { sprite } from './sprites.js';
 import { unzip, readPack, build, makePrompt, similar } from './pack.js';
 import { loading } from './loading.js';
+import { openMenu } from './picker.js';
 
 const make = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 let db;
@@ -38,7 +39,7 @@ async function importFiles(list, step, check) {
   return `${pack.manifest.name}: проверка пройдена, боец добавлен`;
 }
 
-function portrait(def) {
+export function portrait(def) {
   const c = make('canvas', { width: 26, height: 26, className: 'portrait' }), x = c.getContext('2d');
   for (const [px, py, color] of sprite(def)) { x.fillStyle = color; x.fillRect(px + 2, py + 2, 1, 1); }
   return c;
@@ -47,7 +48,7 @@ function portrait(def) {
 register('fighters', (el, message = '') => {
   el.classList.add('wide');
   const status = make('p', { textContent: message }), list = make('div', { className: 'cards' });
-  const picker = (label, props) => {
+  const picker = props => {
     const input = make('input', { type: 'file', hidden: true, ...props });
     const run = async files => {
       let cancelled = false;
@@ -61,23 +62,29 @@ register('fighters', (el, message = '') => {
       } catch (e) { if (!cancelled) { status.textContent = `Не добавлен. ${e.message}`; screen.fail(status.textContent, () => run(files)); } }
     };
     input.onchange = () => { const files = [...input.files]; input.value = ''; if (files.length) run(files); };
-    return make('span', {}, [button(label, () => input.click()), input]);
+    return input;
   };
-  el.append(make('div', { className: 'row' }, [picker('Импорт ZIP', { accept: '.zip' }), picker('Выбрать файлы', { accept: '.json', multiple: true }), picker('Выбрать папку', { webkitdirectory: true }), button('В меню', () => go('menu'))]), status, list);
+  const inputs = [['ZIP-архив', { accept: '.zip' }], ['Файлы JSON', { accept: '.json', multiple: true }], ['Папка', { webkitdirectory: true }]].map(([label, props]) => ({ label, input: picker(props) }));
+  const plus = button('+', () => openMenu('Добавить бойца', inputs.map(i => ({ label: i.label, run: () => i.input.click() }))));
+  plus.className = 'plus'; plus.ariaLabel = 'Добавить бойца';
+  el.append(make('div', { className: 'row' }, [plus, button('В меню', () => go('menu'))]), ...inputs.map(i => i.input), status, list);
   list.textContent = 'Открываем коллекцию…';
   loadCollection().then(items => {
-    list.textContent = '';
-    if (!items.length) list.textContent = 'Коллекция пуста. Возьмите промпт в разделе CREATOR.';
+    list.textContent = items.length ? '' : 'Коллекция пуста. Нажмите «+», чтобы добавить бойца.';
     for (const it of items) {
       const m = it.manifest, line = t => make('p', { textContent: t });
-      const info = make('details', {}, [make('summary', { textContent: 'Подробнее' }),
-        line(m.description || ''), line(m.story || ''), line(`Модель: ${m.model || 'не указана'}. Версия ${m.version || 'не указана'}, API ${m.apiVersion}.`),
-        line(`HP ${it.data.hp}, скорость ${it.data.speed}, защита ${it.data.defense || 0}`),
-        ...it.data.abilities.map(a => line(`${a.name || a.id} (${a.type}, перезарядка ${a.cooldown} с): ${a.description || ''}`))]);
       const save = change => tx('readwrite', change).then(() => go('fighters'), e => (status.textContent = e.message));
-      list.append(make('article', { className: 'box' }, [...(it.def ? [portrait(it.def)] : []),
-        line(`${m.name} — ${m.author || 'автор не указан'}`), line(it.error || `Готов к бою. Способностей: ${it.data.abilities.length}. Добавлен ${new Date(it.added).toLocaleDateString()}`), info,
-        button(it.favorite ? 'Убрать из избранного' : 'В избранное', () => save(s => s.put({ id: it.id, manifest: m, data: it.data, added: it.added, favorite: !it.favorite }))),
+      const star = button(it.favorite ? '★' : '☆', () => save(s => s.put({ id: it.id, manifest: m, data: it.data, added: it.added, favorite: !it.favorite })));
+      star.className = it.favorite ? 'star on' : 'star';
+      star.ariaLabel = it.favorite ? 'Убрать из избранного' : 'В избранное';
+      const abilities = make('details', {}, [make('summary', { textContent: `Способности: ${it.data.abilities.length}` }),
+        ...it.data.abilities.map(a => line(`${a.name || a.id} (${a.type}, перезарядка ${a.cooldown} с): ${a.description || ''}`))]);
+      list.append(make('article', { className: 'box' }, [
+        make('div', { className: 'frame' }, [...(it.def ? [portrait(it.def)] : []), star]),
+        make('h3', { textContent: m.name }),
+        line(it.error || `HP ${it.data.hp}, скорость ${it.data.speed}, защита ${it.data.defense || 0}`),
+        line([m.description, m.story].filter(Boolean).join('\n\n')), abilities,
+        line(`Автор: ${m.author || 'не указан'}. Модель: ${m.model || 'не указана'}. Версия ${m.version || 'не указана'}, API ${m.apiVersion}.`),
         button('Удалить', () => confirm(`Удалить «${m.name}»?`) && save(s => s.delete(it.id)))]));
     }
   }, e => (status.textContent = `Хранилище недоступно: ${e?.message}`));
