@@ -55,6 +55,34 @@ export async function readPack(files) {
   return pack;
 }
 
+// ID бойца: только a-z, 0-9, - и _, в начале и конце буква или цифра, до 40 знаков
+export const ID_OK = /^[a-z0-9]([a-z0-9_-]{0,38}[a-z0-9])?$/;
+const LETTERS = Object.fromEntries('а:a б:b в:v г:g д:d е:e ё:e ж:zh з:z и:i й:y к:k л:l м:m н:n о:o п:p р:r с:s т:t у:u ф:f х:kh ц:ts ч:ch ш:sh щ:shch ъ: ы:y ь: э:e ю:yu я:ya ә:a і:i ң:ng ғ:g ү:u ұ:u қ:q ө:o һ:h є:ye ї:yi ґ:g ў:u'.split(' ').map(p => p.split(':')));
+export const slug = (text, max = 40) => (typeof text === 'string' ? text : '').normalize('NFC').toLowerCase()
+  .replace(/[\u0400-\u04ff]/g, c => LETTERS[c] ?? '').normalize('NFKD').replace(/[\u0300-\u036f'’`]/g, '')
+  .replace(/[^a-z0-9_-]+/g, '_').replace(/_{2,}/g, '_').replace(/^[_-]+/, '').slice(0, max).replace(/[_-]+$/, '');
+
+// Чинит ответ генератора до проверки и сборки ZIP. Отображаемые имена не меняются
+export function fixReply(r, random = Math.random) {
+  const m = r.manifest ||= {};
+  if (typeof m.id !== 'string' || !ID_OK.test(m.id)) m.id = [slug(m.id), slug(m.name)].find(id => /[a-z]/.test(id)) || `fighter_${random().toString(36).slice(2, 8).padEnd(6, '0')}`;
+  if (m.apiVersion !== 1) m.apiVersion = 2;
+  const used = new Set();
+  (Array.isArray(r.fighter?.abilities) ? r.fighter.abilities : []).forEach((a, i) => {
+    if (!a) return;
+    const base = slug(a.id, 26) || slug(a.name, 26) || 'ability';
+    let id = base;
+    for (let n = 2; used.has(id); n++) id = `${base}_${n}`;
+    used.add(a.id = id);
+    // импорт строже генерации: лишние поля действий игра всё равно не читает
+    if (m.apiVersion === 2 && Array.isArray(a.do)) a.do = a.do.map(o => {
+      const x = normalize(o);
+      return Object.hasOwn(ACTIONS, x.op) ? Object.fromEntries(Object.entries(x).filter(([k]) => k === 'op' || Object.hasOwn(ACTIONS[x.op].params, k))) : o;
+    });
+  });
+  return r;
+}
+
 export function build({ manifest: m, data: d, art }, strict = false) {
   need(m && typeof m.id === 'string' && /^[\w-]{1,40}$/.test(m.id), 'manifest.json', 'id: латиница, цифры, - и _');
   need(typeof m.name === 'string' && m.name.length <= 40, 'manifest.json', 'name: строка до 40 знаков');

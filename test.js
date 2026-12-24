@@ -147,3 +147,22 @@ test('каждое действие реестра выполняется; ош�
   assert.throws(() => build({ manifest: { ...manifest, apiVersion: 3 }, data }), /API 3 не поддерживается/);
   await assert.rejects(readPack(new Map([['manifest.json', async () => '{']])), /JSON/);
 });
+
+test('генерация: ID чинится до сборки ZIP, имя не меняется', async () => {
+  const { fixReply, slug, ID_OK } = await import('./pack.js');
+  const id = (rawId, name = 'Боец') => fixReply({ manifest: { id: rawId, name } }).manifest.id;
+  assert.equal(id('stone_golem'), 'stone_golem');
+  assert.equal(id('void-reaper'), 'void-reaper');
+  assert.equal(id('Stone Golem!'), 'stone_golem');
+  assert.equal(id('Каменный голем'), 'kamennyy_golem');
+  assert.equal(id('', 'Три лягушки'), 'tri_lyagushki');
+  assert.equal(id(undefined, 'Демон пустоты'), 'demon_pustoty');
+  assert.equal(id('__ Қара--Жел __'), 'qara--zhel');
+  for (const bad of ['', null, 5, '___', '石像', '123', 'x'.repeat(39) + ' y']) assert.match(id(bad, bad), ID_OK);
+  assert.ok(slug('я'.repeat(60)).length <= 40);
+  const r = fixReply({ manifest: { id: 'a', name: 'Каменный голем' }, fighter: { abilities: [{ id: 'Удар', do: [{ op: 'heal', amount: 1, note: 'x' }] }, { id: 'удар', do: [] }, { do: [] }] } });
+  assert.equal(r.manifest.name, 'Каменный голем');
+  assert.equal(r.manifest.apiVersion, 2);
+  assert.deepEqual(r.fighter.abilities.map(a => a.id), ['udar', 'udar_2', 'ability']);
+  assert.deepEqual(r.fighter.abilities[0].do, [{ op: 'heal', amount: 1 }]);
+});

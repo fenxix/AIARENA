@@ -2,7 +2,7 @@
 import { register, go, button } from './screens.js';
 import { supabase } from './supabase-client.js';
 import { loading } from './loading.js';
-import { build, makePrompt } from './pack.js';
+import { build, makePrompt, fixReply } from './pack.js';
 
 import { cleanSvg, drawArt, zip } from './art.js';
 import { generateError } from './generate-error.js';
@@ -10,7 +10,9 @@ const prompt = idea => makePrompt([]).replace(/ВНЕШНОСТЬ:[\s\S]*?fighte
 
 ИДЕЯ ИГРОКА (главная, следуй ей): ${idea}
 ФОРМАТ ОТВЕТА заменяет всё сказанное выше о файлах: один JSON без пояснений {"manifest":{...},"fighter":{... без pal и parts},"svg":"<svg ...>","animation":{"type":"biped|quadruped|spider|fly|slime|snake|golem","parts":[{"id","role":"body|head|arm|leg|wing|tail|segment","pivot":[x,y]}]}}
-SVG: профессиональный пиксельный спрайт, viewBox 0 0 96 96, лицом вправо, низ ног на y=90, прозрачный фон. Цельный силуэт, тёмный контур, 3 тона на материал, свет сверху слева. Каждая часть тела — отдельная группа <g id> верхнего уровня в порядке от дальней к ближней; pivot — сустав. Только path, rect, circle, ellipse, polygon, g и градиенты; без style, text, image, ссылок.`;
+SVG: профессиональный пиксельный спрайт, viewBox 0 0 96 96, лицом вправо, низ ног на y=90, прозрачный фон. Цельный силуэт, тёмный контур, 3 тона на материал, свет сверху слева. Каждая часть тела — отдельная группа <g id> верхнего уровня в порядке от дальней к ближней; pivot — сустав. Только path, rect, circle, ellipse, polygon, g и градиенты; без style, text, image, ссылок.
+manifest: {"id":"stone_golem","name":"до 40 знаков, можно по-русски","author":"","model":"твоя модель","description":"суть идеи","story":"","version":"1.0","apiVersion":2}
+ID: manifest.id — это короткий АНГЛИЙСКИЙ перевод имени (не транслит): только a-z, 0-9, _ и -, начинается и заканчивается буквой или цифрой, до 40 знаков. «Каменный голем» → stone_golem, «Демон пустоты» → void_demon, «Три лягушки» → three_frogs. id способностей — тоже на английском, до 26 знаков. name на английский не переводи.`;
 
 async function generate(idea) {
   const sb = await supabase();
@@ -28,8 +30,10 @@ async function generate(idea) {
 async function assemble(reply) {
   let r;
   try { r = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1)); } catch { throw new Error('Ответ ИИ не является корректным JSON'); }
+  fixReply(r);
   const art = { svg: cleanSvg(r.svg), anim: r.animation || {} };
-  const def = build({ manifest: r.manifest, data: r.fighter, art });
+  // та же строгая проверка, что и при импорте, — до упаковки ZIP
+  const def = build({ manifest: r.manifest, data: r.fighter, art }, true);
   await def.art.ready;
   const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), x = c.getContext('2d');
   x.imageSmoothingEnabled = false; x.translate(128, 232); drawArt(x, def.art, 'idle', 0, 240);

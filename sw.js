@@ -1,4 +1,4 @@
-const VERSION = 'd70def03de';
+const VERSION = '60dbfe55e0';
 const CACHE = 'ai-arena-' + VERSION;
 const FILES = ['./', 'index.html', 'confirm.html', 'style.css', 'loading.css', 'confirm.css', 'manifest.webmanifest', 'logo.webp', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png',
   ...'genart generate-error art aim actions dashfx background battle brains collection confirm loading matchui picker skills decor engine fighters legacy controls main manual menu nav online snapshot supabase-client supabase-config pack pixel pwa screens sprites timespace utility view'.split(' ').map(n => n + '.js')];
