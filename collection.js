@@ -49,7 +49,7 @@ register('fighters', (el, message = '') => {
     };
     return make('span', {}, [button(label, () => input.click()), input]);
   };
-  el.append(picker('Импорт ZIP', { accept: '.zip' }), picker('Выбрать файлы', { accept: '.json', multiple: true }), picker('Выбрать папку', { webkitdirectory: true }), status, list, button('В меню', () => go('menu')));
+  el.append(make('div', { className: 'row' }, [picker('Импорт ZIP', { accept: '.zip' }), picker('Выбрать файлы', { accept: '.json', multiple: true }), picker('Выбрать папку', { webkitdirectory: true }), button('В меню', () => go('menu'))]), status, list);
   loadCollection().then(items => {
     if (!items.length) list.textContent = 'Коллекция пуста. Возьмите промпт в разделе CREATOR.';
     for (const it of items) {

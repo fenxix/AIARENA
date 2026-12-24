@@ -1,7 +1,8 @@
 import { createBackground } from './background.js';
-import { makeLogo } from './pixel.js';
+import { logoImage } from './pixel.js';
 import { go } from './screens.js';
 import './menu.js';
+import './pwa.js';
 import './battle.js';
 import { loadCollection } from './collection.js';
 
@@ -10,7 +11,7 @@ const ui = document.getElementById('ui');
 const el = document.createElement('section');
 el.className = 'panel';
 el.innerHTML = '<div class="bar" role="progressbar"><i></i></div><p></p><p></p>';
-el.prepend(makeLogo());
+el.prepend(logoImage());
 ui.append(el);
 const [status, tip] = el.querySelectorAll('p');
 tip.textContent = TIPS[Math.random() * TIPS.length | 0];

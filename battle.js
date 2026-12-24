@@ -11,7 +11,7 @@ function select(data, value) {
 }
 
 register('battle', el => {
-  el.classList.add('wide');
+  el.classList.add('wide', 'battle');
   const canvas = make('canvas', { className: 'field' }), ctx = canvas.getContext('2d');
   const a = select(FIGHTERS, 'knight'), b = select(FIGHTERS, 'mage'), arena = select(ARENAS, 'stone');
   const c = select(FIGHTERS, 'assassin'), d = select(FIGHTERS, 'golem'), picks = [a, b, c, d];
@@ -29,7 +29,9 @@ register('battle', el => {
   const pause = button('Пауза', () => { paused = !paused; pause.textContent = paused ? 'Продолжить' : 'Пауза'; });
   const lock = button('Камера: следит', () => { locked = !locked; lock.textContent = locked ? 'Камера: закреплена' : 'Камера: следит'; });
   [...picks, arena, total].forEach(s => (s.onchange = () => { showPicks(); restart(false); }));
-  el.append(total, ...picks, arena, button('Начать бой заново', () => restart()), canvas, hud, pause, lock, button('В меню', () => go('menu')));
+  const side = make('div', { className: 'side' });
+  side.append(button('Начать бой заново', () => restart()), pause, lock, hud, total, ...picks, arena, button('В меню', () => go('menu')));
+  el.append(canvas, side);
   restart(false);
 
   function frame(ms) {
@@ -37,7 +39,7 @@ register('battle', el => {
     const dt = Math.min(.1, (ms - (last ?? ms)) / 1000); last = ms;
     const k = window.devicePixelRatio || 1, w = Math.max(1, Math.round(canvas.clientWidth * k)), h = Math.max(1, Math.round(canvas.clientHeight * k));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam = null; }
-    if (!paused) {
+    if (!paused && !matchMedia('(orientation: portrait) and (pointer: coarse)').matches) {
       for (acc += dt; acc >= STEP; acc -= STEP) {
         if (!world.over) world.update();
         for (const e of world.events.splice(0)) {

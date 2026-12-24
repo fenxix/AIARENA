@@ -26,3 +26,9 @@ export function makeLogo() {
   })));
   return c;
 }
+
+export function logoImage() {
+  const img = Object.assign(new Image(), { src: './logo.webp', alt: 'AI ARENA', className: 'logo' });
+  img.onerror = () => img.replaceWith(makeLogo());
+  return img;
+}
