@@ -9,10 +9,18 @@ function dialog(box, className, title, kids, actions) {
   box.append(d); d.showModal();
 }
 export const skillMenu = (box, def, exit) => dialog(box, 'mdialog', 'Способности', ordered(def).map(id => skillRow(def, id)), [['Продолжить'], ['Выйти из боя', exit]]);
-export function ending(box, kind, exit) {
+export function ending(box, kind, exit, again) {
   box.querySelector('dialog')?.close();
-  const toMenu = ['В меню', () => { exit(); go('menu'); }];
-  dialog(box, `mdialog end ${kind}`, { win: 'Вы победили!', dead: 'Вы умерли', draw: 'Ничья' }[kind], [], kind === 'win' ? [toMenu] : [toMenu, ['Наблюдать']]);
+  const list = [['В меню', () => { exit(); go('menu'); }]];
+  if (again) list.unshift(['Ещё раз', again]);
+  if (kind === 'dead-watch') list.push(['Наблюдать']);
+  const look = kind === 'dead-watch' ? 'dead' : kind, colors = { win: ['#ffc247', '#5ce1e6', '#7dff9b', '#ff6bcb'], dead: ['#c8364a', '#6e1424'] }[look];
+  const sparks = colors ? Array.from({ length: 60 }, (_, i) => {
+    const p = document.createElement('span'); p.className = 'spark';
+    p.style.cssText = `left:${Math.random() * 100}%;--c:${colors[i % colors.length]};--t:${1.8 + Math.random() * 2}s;--d:${-Math.random() * 3}s`;
+    return p;
+  }) : [];
+  dialog(box, `mdialog end ${look}`, { win: 'Победа!', dead: kind === 'dead' ? 'Поражение' : 'Вы погибли', draw: 'Ничья' }[look], sparks, list);
 }
 // Состояния кнопки способности: перезарядка, заряд ульты, нет энергии, недоступна, готова
 export function paint(b, url, cd, max, off, poor, ult) {

@@ -1,6 +1,6 @@
 :root{--night:#17132b;--stone:#4a4466;--bone:#f2e9d0;--gold:#ffc247;--arc:#5ce1e6}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;overflow:hidden;background:var(--night);color:var(--bone);font:18px 'Pixelify Sans',monospace}
+html,body{height:100%;overflow:hidden;background:var(--night);color:var(--bone);font:18px 'Tiny5',monospace}
 canvas#bg{position:fixed;inset:0;image-rendering:pixelated}
 #ui{position:relative;height:100%;overflow:auto;display:flex;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);transition:opacity .25s}
 #ui.fade{opacity:0}
@@ -122,3 +122,26 @@ canvas#bg{background:linear-gradient(#0c0a22,#512f7a 70%,#2a2350)}
 .tile .portrait{width:72px;height:72px}
 .tile .star{position:absolute;top:2px;right:2px;width:30px;height:30px;padding:0;font-size:18px;background:none;box-shadow:none}
 .tile .star.on{color:var(--gold)}
+
+/* Ровный пиксельный шрифт без искусственной жирности */
+body{font-size:20px;font-synthesis:none;letter-spacing:.02em}
+h1,h2,h3,b,strong{font-weight:400}
+.side,.skill p{font-size:17px}
+button.exit,.menu button.exit{background:linear-gradient(#c8364a,#8c1f31);border-color:#ff7a86;color:#fff}
+button.exit:hover,button.exit:focus-visible{background:#d9455a;color:#fff}
+.match>button.burger{width:46px;height:40px;padding:0;display:grid;place-content:center;gap:5px}
+.burger i{display:block;width:22px;height:4px;background:var(--bone)}
+.match .hud{font-size:15px}
+.mdialog.end{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;align-content:center;justify-items:center}
+.mdialog.end h2,.mdialog.end .row{position:relative;z-index:1}
+.mdialog.end.win::backdrop{background:radial-gradient(#5a4210cc,#0b0818ee)}
+.mdialog.end.dead::backdrop{background:radial-gradient(#0b0818aa 30%,#7a0f1ee6)}
+.mdialog.end.win h2{color:var(--gold);animation:pop .6s 3}
+.mdialog.end.dead h2{animation:quake .5s steps(6) 2}
+.spark{position:absolute;top:-12px;width:8px;height:8px;background:var(--c);animation:fall var(--t) linear var(--d) infinite both;pointer-events:none}
+.dead .spark{width:4px;height:14px}
+@keyframes fall{to{transform:translateY(105vh) rotate(360deg)}}
+.dead .spark{animation-name:drip}
+@keyframes drip{to{transform:translateY(105vh)}}
+@keyframes quake{25%{transform:translate(-10px,4px)}75%{transform:translate(10px,-4px)}}
+@media (prefers-reduced-motion:reduce){.spark{display:none}.mdialog.end h2{animation:none!important}}

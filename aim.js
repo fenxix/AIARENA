@@ -28,7 +28,7 @@ export function drawAim(ctx, f, cam, def, slot, aimed, foe) {
   ctx.save();
   ctx.setTransform(z, 0, 0, z, Math.round(W / 2 - Math.round(cam.x) * z), Math.round(H / 2 - Math.round(cam.y) * z));
   ctx.translate(f.x, f.y);
-  ctx.fillStyle = '#c9cbd966'; ctx.strokeStyle = '#e6e8f0cc'; ctx.lineWidth = 1;
+  ctx.fillStyle = '#c9cbd91f'; ctx.strokeStyle = '#e6e8f055'; ctx.lineWidth = 1;
   for (const s of shapes(def, id, dir, d)) {
     ctx.beginPath();
     if (s.cone !== undefined) { ctx.moveTo(0, 0); ctx.arc(0, 0, s.len, s.cone - s.arc / 2, s.cone + s.arc / 2); ctx.closePath(); }

@@ -57,7 +57,7 @@ register('battle', el => {
     draw(ctx, world, fx, cam, shake);
     if (world.over) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#17132bdd'; ctx.fillRect(0, h * .4, w, h * .2);
-      ctx.fillStyle = '#ffc247'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${Math.round(h * .09)}px 'Pixelify Sans', monospace`;
+      ctx.fillStyle = '#ffc247'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${Math.round(h * .09)}px 'Tiny5', monospace`;
       ctx.fillText(alive[0] ? `Победил ${alive[0].def.name}` : 'Ничья', w / 2, h / 2, w * .95);
     }
     const text = world.fighters().map(f => `${f.def.name}: ${Math.ceil(f.hp)} HP, ${f.error ? 'ошибка: ' + f.error : [f.state, ...Object.keys(f.status)].join(', ')}`).join('\n')

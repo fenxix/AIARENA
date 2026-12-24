@@ -42,7 +42,7 @@ test('анимация, эффекты, камера', () => {
   assert.deepEqual(frameAt(ANIMS.death, 99), ANIMS.death.frames.at(-1));
   const fx = []; addFx(fx, { type: 'burst', x: 0, y: 0, size: 5 });
   assert.equal(stepFx(fx, 2).length, 0);
-  assert.equal(fitCamera([{ x: 0, y: 0 }, { x: 320, y: 200 }], 320, 200, ARENAS.stone).zoom, 1);
+  assert.equal(fitCamera([{ x: 0, y: 0 }, { x: 480, y: 300 }], 480, 300, ARENAS.stone).zoom, 1);
 });
 const fight = (ids, arena) => { const w = new World(ARENAS[arena], 7); setup(w, ids); for (let i = 0; i < 18000 && !w.over; i++) { w.update(); w.events.length = 0; } return w; };
 test('все пары доводят бой до конца без ошибок и повторяемо', () => {

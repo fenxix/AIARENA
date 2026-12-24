@@ -50,23 +50,28 @@ for (const [id, f] of Object.entries(FIGHTERS)) {
   for (const [n, a] of Object.entries(f.abilities)) { const [type, min = 0, max = 999, power = 0, sight] = INFO[n]; a.info = { type, min, max, power, sight: !!sight }; }
 }
 
+const W = 480, H = 300;
+// Зеркалит блок по обеим осям
+const four = (x, y, w, h, hp) => [[x, y], [W - x - w, y], [x, H - y - h], [W - x - w, H - y - h]].map(([x, y]) => ({ x, y, w, h, ...(hp && { hp }) }));
+const oval = y => 100 * (1 - Math.sqrt(1 - ((y - 150) / 156) ** 2));
+const map = (theme, name, note, floor, wall, walls, surfaces = [], cut = () => 0) => ({ theme, name, note, floor, wall, walls, surfaces, cut, w: W, h: H });
 export const ARENAS = {
-  stone: { name: 'Каменная арена', cut: y => Math.max(0, 44 - Math.min(y, 200 - y)), note: 'Колонны и разрушаемые блоки', w: 320, h: 200, floor: ['#4a4466', '#453f60'], wall: '#8780a8', surfaces: [],
-    walls: [{ x: 150, y: 40, w: 20, h: 30 }, { x: 150, y: 130, w: 20, h: 30 }, { x: 80, y: 92, w: 14, h: 16, hp: 30 }, { x: 226, y: 92, w: 14, h: 16, hp: 30 }] },
-  forest: { name: 'Лесная поляна', cut: y => 90 * (1 - Math.sqrt(1 - ((y - 100) / 104) ** 2)), note: 'Пруд замедляет бойцов', w: 320, h: 200, floor: ['#2f5a3f', '#2b533a'], wall: '#1d3b2a',
-    surfaces: [{ x: 120, y: 75, w: 80, h: 50, speed: .6, color: '#2d6a7a' }],
-    walls: [{ x: 60, y: 40, w: 16, h: 16 }, { x: 244, y: 40, w: 16, h: 16 }, { x: 60, y: 144, w: 16, h: 16, hp: 40 }, { x: 244, y: 144, w: 16, h: 16, hp: 40 }] },
-  ice: { name: 'Ледяное озеро', cut: y => 90 * (1 - Math.sqrt(1 - ((y - 100) / 104) ** 2)), note: 'Лёд в центре ускоряет', w: 320, h: 200, floor: ['#5d7f9e', '#577896'], wall: '#d6f1ff',
-    surfaces: [{ x: 70, y: 55, w: 180, h: 90, speed: 1.4, color: '#9fdcef' }],
-    walls: [{ x: 154, y: 20, w: 12, h: 22 }, { x: 154, y: 158, w: 12, h: 22 }] },
-  lava: { name: 'Пепельный разлом', cut: y => Math.abs(y - 100) * .45, note: 'Вязкий пепел и узкий проход', w: 320, h: 200, floor: ['#3a2830', '#35242c'], wall: '#c4553a',
-    surfaces: [{ x: 130, y: 0, w: 60, h: 70, speed: .6, color: '#7a3a2c' }, { x: 130, y: 130, w: 60, h: 70, speed: .6, color: '#7a3a2c' }],
-    walls: [{ x: 152, y: 0, w: 16, h: 62 }, { x: 152, y: 138, w: 16, h: 62 }] },
-  desert: { name: 'Песчаные руины', cut: y => y < 36 || y > 164 ? 52 : 0, note: 'Много укрытий, стены ломаются', w: 320, h: 200, floor: ['#b08a52', '#a9834d'], wall: '#6e5234', surfaces: [],
-    walls: [70, 236].flatMap(x => [35, 92, 149].map(y => ({ x, y, w: 14, h: 16, hp: 35 }))).concat({ x: 148, y: 86, w: 24, h: 28 }) }
+  stone: map('stone', 'Тронный зал', 'Колонны, алтарь и ломаемые блоки', ['#4a4466', '#453f60'], '#8780a8',
+    [...four(110, 60, 20, 26), ...four(185, 90, 18, 24), ...four(90, 135, 14, 15, 30), { x: 225, y: 137, w: 30, h: 26 }], [], y => Math.max(0, 60 - Math.min(y, H - y))),
+  forest: map('forest', 'Дремучий лес', 'Деревья и пруды замедляют', ['#2f5a3f', '#2b533a'], '#1d3b2a',
+    [...four(80, 55, 16, 16), ...four(155, 100, 16, 16), ...four(200, 35, 16, 16, 40), ...four(110, 130, 16, 16, 40)],
+    [{ x: 195, y: 115, w: 90, h: 70, speed: .6, color: '#2d6a7a' }, ...four(40, 100, 44, 30).map(r => ({ ...r, speed: .6, color: '#2d6a7a' }))], oval),
+  ice: map('ice', 'Ледяное озеро', 'Лёд ускоряет, кристаллы ломаются', ['#5d7f9e', '#577896'], '#a8e4f8',
+    [...four(150, 70, 14, 20, 45), ...four(110, 140, 12, 20), { x: 232, y: 30, w: 16, h: 40 }, { x: 232, y: 230, w: 16, h: 40 }],
+    [{ x: 130, y: 85, w: 220, h: 130, speed: 1.4, color: '#9fdcef' }], oval),
+  lava: map('lava', 'Пепельный разлом', 'Стена делит поле, лава вязкая', ['#3a2830', '#35242c'], '#7d3b34',
+    [{ x: 232, y: 0, w: 16, h: 95 }, { x: 232, y: 205, w: 16, h: 95 }, ...four(120, 85, 24, 14), ...four(175, 130, 14, 16, 40)],
+    [{ x: 200, y: 0, w: 80, h: 95, speed: .6, color: '#a3401f' }, { x: 200, y: 205, w: 80, h: 95, speed: .6, color: '#a3401f' }, ...four(70, 40, 40, 30).map(r => ({ ...r, speed: .6, color: '#a3401f' }))], y => Math.abs(y - 150) * .3),
+  desert: map('desert', 'Песчаные руины', 'Руины с укрытиями, стены ломаются', ['#b08a52', '#a9834d'], '#7a5c38',
+    [...four(95, 70, 44, 12, 50), ...four(95, 82, 12, 26, 50), ...four(180, 50, 14, 22, 35), ...four(175, 125, 14, 18, 35), { x: 222, y: 130, w: 36, h: 40 }], [], y => y < 54 || y > 246 ? 70 : 0)
 };
 
 export function setup(world, ids) {
-  const spots = [[35, 100], [285, 100], [110, 25], [210, 175]];
+  const spots = [[40, 150], [440, 150], [420, 60], [420, 240]];
   ids.forEach((id, i) => world.addFighter(FIGHTERS[id], ...spots[i], i));
 }

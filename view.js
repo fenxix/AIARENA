@@ -51,7 +51,7 @@ export function paintEdge(box, a, time = 0) {
   const top = cut(2), low = cut(a.h - 2);
   box(a.wall, top, 0, a.w - top * 2, 4); box(a.wall, low, a.h - 4, a.w - low * 2, 4);
   box('#0b0818', low, a.h, a.w - low * 2, 9); box(a.wall, low + 12, a.h, 6, 6); box(a.wall, a.w - low - 18, a.h, 6, 6);
-  for (const y of [52, 148]) for (const x of [cut(y), a.w - cut(y) - 4]) {
+  for (const y of [a.h * .26, a.h * .74]) for (const x of [cut(y), a.w - cut(y) - 4]) {
     const k = Math.floor(time * 8 + x + y) % 2;
     box('#53301c', x, y - 4, 4, 10); box('#ff7a3d', x - 1, y - 10 - k, 6, 6 + k); box('#ffd166', x + 1, y - 8, 2, 4);
   }

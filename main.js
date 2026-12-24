@@ -12,7 +12,7 @@ const limit = (p, ms = 8000) => Promise.race([p, new Promise((_, no) => setTimeo
 const screen = loading({ logo: true, limit: 0 });
 // Этапы соответствуют реальным операциям
 const tasks = [
-  ['Пробуждаем арену…', () => limit(document.fonts.load("18px 'Pixelify Sans'"), 3000)],
+  ['Пробуждаем арену…', () => limit(document.fonts.load("18px 'Tiny5'"), 3000)],
   ['Проверяем библиотеку бойцов и сохранения…', () => limit(loadCollection())],
   ['Подготавливаем арену…', () => createBackground(document.getElementById('bg'))]
 ];

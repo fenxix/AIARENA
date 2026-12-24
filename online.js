@@ -71,16 +71,22 @@ register('bot', el => screen(el, async (body, act) => {
     if ([...s.options].some(o => o.value === value)) s.value = value;
     return s;
   };
-  const mine = fighterSelect(lastBot.mine), foe = fighterSelect(lastBot.foe), arena = make('select');
+  const mine = fighterSelect(lastBot.mine), foe = fighterSelect(lastBot.foe), arena = make('select'), mode = make('select'), extra = [fighterSelect('assassin'), fighterSelect('golem')];
+  mode.append(new Option('1 бот', '1'), new Option('3 бота против тебя', 'team'), new Option('3 бота, каждый сам за себя', 'ffa'));
+  mode.value = lastBot.mode || '1';
+  const more = make('div', { className: 'form' }, [make('label', { textContent: 'Ещё два бота' }), ...extra]);
+  mode.onchange = () => (more.hidden = mode.value === '1'); mode.onchange();
   arena.append(...Object.entries(ARENAS).map(([k, a]) => new Option(a.name, k)));
   if (lastBot.arena) arena.value = lastBot.arena;
   const defOf = key => { const i = items.find(x => 'u:' + x.id === key); return i ? build({ manifest: i.manifest, data: i.data }) : FIGHTERS[key]; };
-  body.append(make('label', { textContent: 'Твой боец' }), mine, make('label', { textContent: 'Боец бота' }), foe, make('label', { textContent: 'Арена' }), arena,
+  body.append(make('label', { textContent: 'Твой боец' }), mine, make('label', { textContent: 'Боец бота' }), foe, make('label', { textContent: 'Противники' }), mode, more, make('label', { textContent: 'Арена' }), arena,
     act('В бой', async () => {
-      const defs = [mine.value, foe.value].map(defOf);
+      const keys = [mine.value, foe.value, ...(mode.value === '1' ? [] : extra.map(s => s.value))];
+      const defs = keys.map(defOf);
       if (defs.some(d => !d)) throw new Error('Не удалось загрузить бойца');
-      lastBot = { mine: mine.value, foe: foe.value, arena: arena.value };
-      const game = startMatch(el, { match: Date.now(), arena: arena.value, defs, isHost: true, bot: true, send: () => {}, exit: () => { game.end(); go('bot'); } });
+      lastBot = { mine: mine.value, foe: foe.value, arena: arena.value, mode: mode.value };
+      const run = () => { const game = startMatch(el, { match: Date.now(), arena: arena.value, defs, isHost: true, bot: true, send: () => {}, teams: mode.value === 'team', exit: () => { game.end(); go('bot'); }, again: () => { game.end(); run(); } }); };
+      run();
     }));
 }));
 
@@ -126,16 +132,19 @@ register('room', el => screen(el, async (body, act, status) => {
   body.append(make('p', { textContent: `Код комнаты: ${room.code}` }), button('Скопировать код', () => navigator.clipboard.writeText(room.code)), foeLine, choice, arena, startBtn, button('Покинуть комнату', () => { leave(); go('play'); }));
 }));
 
-export function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) {
+export function startMatch(el, { match, arena, defs, isHost, send, exit, bot, teams, again }) {
   const mine = isHost ? 0 : 1, canvas = make('canvas', { className: 'field' }), ctx = canvas.getContext('2d');
-  const hud = make('p', { className: 'hud' }), quit = button('Меню', () => skillMenu(box, defs[mine], exit));
+  const hud = make('p', { className: 'hud' }), quit = button('', () => skillMenu(box, defs[mine], exit));
+  quit.className = 'burger'; quit.ariaLabel = 'Меню'; quit.append(make('i'), make('i'), make('i'));
+  let shown = '';
   const box = make('div', { className: 'match' }, [canvas, hud, quit]);
   document.body.append(box);
   let world, me, fx = [], events = [], cam, last, acc = 0, seq = 0, got = 0, sent = 0, heard = performance.now(), dead = false, result = null, ended = false;
   if (isHost) {
-    FIGHTERS._p0 = defs[0]; FIGHTERS._p1 = defs[1];
-    world = new World(ARENAS[arena], match % 2147483646 + 1); setup(world, ['_p0', '_p1']);
-    delete FIGHTERS._p0; delete FIGHTERS._p1;
+    const ids = defs.map((d, i) => { FIGHTERS['_p' + i] = d; return '_p' + i; });
+    world = new World(ARENAS[arena], match % 2147483646 + 1); setup(world, ids);
+    if (teams) world.fighters().slice(1).forEach(f => { f.team = 1; f.hp = Math.round(f.def.hp * .6); });
+    ids.forEach(id => delete FIGHTERS[id]);
     me = world.fighters()[0]; (bot ? [me] : world.fighters()).forEach(control);
   } else world = mirror(ARENAS[arena], defs);
   const command = cmd => { if (isHost) press(world, me, cmd); else send('input', { match, seq: ++seq, cmd }); };
@@ -167,9 +176,17 @@ export function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) 
     }
     const f = world.fighters()[mine];
     if (f) {
-      cam = { x: f.x, y: f.y, zoom: Math.max(1, Math.round(Math.min(w / 220, h / 140))) };
+      const living = world.fighters().filter(o => o.hp > 0 && o !== f);
+      const foe = living.filter(o => o.team !== f.team).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0];
+      const view = f.hp > 0 ? f : living[0] || f;
+      const kind = result ? (result.winner < 0 ? 'draw' : result.winner === f.team ? 'win' : 'dead') : f.hp <= 0 ? 'dead-watch' : '';
+      if (kind && kind !== shown && !(shown === 'dead-watch' && kind === 'dead-watch')) {
+        shown = kind;
+        setTimeout(() => { if (!dead && shown === kind) ending(box, kind, exit, result && again); }, 900);
+      }
+      cam = { x: view.x, y: view.y, zoom: Math.max(1, Math.round(Math.min(w / 220, h / 140))) };
       draw(ctx, world, fx, cam, 0);
-      if (pad.state.slot) drawAim(ctx, f, cam, defs[mine], pad.state.slot, pad.state.aim, world.fighters()[1 - mine]);
+      if (pad.state.slot) drawAim(ctx, f, cam, defs[mine], pad.state.slot, pad.state.aim, foe);
       const names = slots(defs[mine]), off = f.hp <= 0 || f.status.stun || result;
       for (const b of pad.pad.querySelectorAll('button')) {
         const s = b.dataset.s;
@@ -182,7 +199,7 @@ export function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) 
         else paint(b, iconUrl(defs[mine], id), f.cd?.[id], a.cooldown, off, f.energy < (a.cost || 0));
       }
       hud.textContent = result ? (result.winner < 0 ? 'Ничья' : result.winner === mine ? 'Победа!' : 'Поражение')
-        : world.fighters().map(p => `${p.def.name}: ${Math.ceil(p.hp)}`).join('  |  ');
+        : world.fighters().map((p, i) => `${i === mine ? 'Ты' : p.def.name}: ${Math.max(0, Math.ceil(p.hp))}`).join('  |  ');
     }
     requestAnimationFrame(frame);
   }

@@ -18,5 +18,6 @@ export function go(name, data) {
 export function button(label, onClick) {
   const b = document.createElement('button');
   b.textContent = label; b.onclick = onClick;
+  if (/^(Выйти|В меню|Покинуть|Закрыть)/.test(label)) b.className = 'exit';
   return b;
 }

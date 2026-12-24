@@ -34,7 +34,7 @@ export function dashFx(ctx, box, world, f) {
     ctx.globalAlpha = 1 - landed / .3;
     const r = 6 + landed * 40;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) box('#ffd166', f.x + a * r, f.y - 8 + b * r, a ? 5 : 2, b ? 5 : 2);
-    ctx.fillStyle = color; ctx.font = "7px 'Pixelify Sans', monospace"; ctx.textAlign = 'center'; ctx.fillText('Динь!', f.x, f.y - 30 - landed * 20);
+    ctx.fillStyle = color; ctx.font = "8px 'Tiny5', monospace"; ctx.textAlign = 'center'; ctx.fillText('Динь!', f.x, f.y - 30 - landed * 20);
   }
   ctx.globalAlpha = 1;
   return age >= 0 && age < .06 ? [1.35, .65] : s.on ? [1.3, .78] : landed >= 0 && landed < .08 ? [1.2, .82] : [1, 1];
