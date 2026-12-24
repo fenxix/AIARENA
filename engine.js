@@ -1,3 +1,4 @@
+import { findPath, lineClear } from './nav.js';
 // Чистая логика без DOM: фиксированный шаг, один seed = один и тот же бой
 export const STEP = 1 / 60;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -23,6 +24,7 @@ export class World {
   setState(e, state, t = 0) { if (e.state !== state) e.animT = 0; e.state = state; e.stateT = t; }
   damage(e, amount, { from, push = 0, crit = 0 } = {}) {
     if (!e || e.hp <= 0 || e.status.dodge) return false;
+    const r = from?.memory?.results?.[from.acting]; if (r) r.hits++;
     const critical = crit > 0 && this.random() < crit;
     e.hp = Math.max(0, e.hp - Math.max(1, amount * (critical ? 2 : 1) * (1 - (e.mod?.defense ?? e.def.defense ?? 0))));
     if (from && push) { const d = dist(from, e) || 1; e.kx += (e.x - from.x) / d * push; e.ky += (e.y - from.y) / d * push; }
@@ -53,6 +55,7 @@ export class World {
     const get = id => this.entities.get(id);
     return Object.freeze({
       self: () => this.view(f),
+      heal: n => { if (f.hp > 0) f.hp = Math.min(f.def.hp, f.hp + Math.min(n, 60)); },
       summon: ({ x = f.x, y = f.y, speed = 40, damage = 2, life = 3 }) => {
         if ([...this.entities.values()].filter(e => e.kind === 'minion' && e.owner === f).length >= 6) return;
         this.spawn({ kind: 'minion', owner: f, team: f.team, x, y, speed, damage, life: Math.min(life, 10), hitT: 0, def: f.def });
@@ -63,7 +66,7 @@ export class World {
       damage: (id, n, o) => this.damage(get(id), n, { from: f, ...o }),
       area: (x, y, r, n, o) => this.area(f, x, y, r, n, o),
       shoot: ({ dx, dy, speed = 150, damage = 8, r = 2, color = '#fff', push = 0 }) =>
-        this.spawn({ kind: 'shot', team: f.team, x: f.x, y: f.y, vx: dx * speed, vy: dy * speed, r, damage, color, push, life: 3 }),
+        this.spawn({ kind: 'shot', src: f, act: f.acting, team: f.team, x: f.x, y: f.y, vx: dx * speed, vy: dy * speed, r, damage, color, push, life: 3 }),
       zone: ({ x, y, delay, r, damage, color }) => this.spawn({ kind: 'zone', owner: f, x, y, r, damage, color, life: delay }),
       move: (x, y) => { f.x = x; f.y = y; this.collide(f); },
       dash: (dx, dy, power) => { f.kx += dx * power; f.ky += dy * power; },
@@ -89,7 +92,12 @@ export class World {
     const d = dist(f, foe) || 1, dir = { x: (foe.x - f.x) / d, y: (foe.y - f.y) / d };
     f.face = dir.x < 0 ? -1 : 1;
     const ready = n => !(f.cd[n] > 0);
-    const intent = f.def.think({ self: this.view(f), foe: this.view(foe), dist: d, dir, ready, random: () => this.random(), time: this.time, memory: f.memory,
+    const info = d => Object.fromEntries(Object.entries(d.abilities).map(([n, a]) => [n, { ...a.info, cost: a.cost || 0, cast: a.cast || 0 }]));
+    const foeAbilities = info(foe.def);
+    const intent = f.def.think({ abilities: info(f.def), foeAbilities, sight: lineClear(this, f, foe),
+      foeMelee: Object.values(foeAbilities).every(a => a.type !== 'damage' || a.max < 40),
+      minions: [...this.entities.values()].filter(e => e.kind === 'minion' && e.owner === f).length,
+      path: (to) => findPath(this, f, to, f.r), self: this.view(f), foe: this.view(foe), dist: d, dir, ready, random: () => this.random(), time: this.time, memory: f.memory,
       allies: this.fighters().filter(o => o !== f && o.team === f.team && o.hp > 0).map(o => this.view(o)),
       zones: [...this.entities.values()].filter(e => e.kind === 'zone' && e.owner.team !== f.team).map(({ x, y, r }) => ({ x, y, r })),
       shots: [...this.entities.values()].filter(e => e.kind === 'shot' && e.team !== f.team).map(({ x, y, vx, vy }) => ({ x, y, vx, vy })),
@@ -98,9 +106,16 @@ export class World {
     if (a && ready(intent.use) && f.energy >= (a.cost || 0)) {
       f.energy -= a.cost || 0;
       f.cd[intent.use] = a.cooldown; f.pending = { a, name: intent.use, target: foe.id };
+      for (const o of this.fighters()) if (o.team !== f.team) { const m = o.memory.foe ||= {}; m[intent.use] = (m[intent.use] || 0) + 1; }
       return this.setState(f, a.cast ? 'cast' : 'attack', a.cast || .25);
     }
     let { x = 0, y = 0 } = intent.move || {};
+    if (intent.goto) {
+      if (!(f.repath > this.time) || !f.way || Math.hypot(f.way.x - f.x, f.way.y - f.y) < 3) { f.way = findPath(this, f, intent.goto, f.r)[0]; f.repath = this.time + .25; }
+      x = f.way.x - f.x; y = f.way.y - f.y;
+      if (Math.hypot(x, y) < 2) x = y = 0;
+      f.detour = 0;
+    }
     const len = Math.hypot(x, y);
     if (!len) return this.setState(f, 'idle');
     x /= len; y /= len;
@@ -124,9 +139,12 @@ export class World {
       if (f.status.stun) { f.pending = null; this.setState(f, 'hit'); }
       else if (f.stateT <= 0) {
         if (f.pending) {
-          const { a, target } = f.pending, t = this.entities.get(target);
+          const { a, name, target } = f.pending, t = this.entities.get(target);
           f.pending = null;
-          if (t?.hp > 0) a.run(this.api(f), this.view(t));
+          if (t?.hp > 0 && !(a.info?.sight && !lineClear(this, f, t))) {
+            const r = (f.memory.results ||= {})[name] ||= { tries: 0, hits: 0 };
+            r.tries++; f.acting = name; a.run(this.api(f), this.view(t));
+          }
           this.setState(f, 'idle');
         } else this.think(f);
       }
@@ -146,6 +164,7 @@ export class World {
         this.fx('trail', e.x, e.y, e.color, e.r);
         const foe = this.fighters().find(f => f.team !== e.team && f.hp > 0 && dist(e, f) < e.r + f.r);
         const wall = this.walls.some(w => e.x > w.x && e.x < w.x + w.w && e.y > w.y && e.y < w.y + w.h);
+        if (foe && e.src?.memory.results?.[e.act] && !foe.status.dodge) e.src.memory.results[e.act].hits++;
         if (foe) this.damage(foe, e.damage, { from: { x: e.x - e.vx, y: e.y - e.vy }, push: e.push });
         if (wall) this.breakWalls(e.x, e.y, e.r, e.damage);
         e.active = !foe && !wall && e.life > 0;
@@ -180,7 +199,7 @@ export const API_VERSION = 1;
 export function validateFighter(d) {
   const errors = [];
   if (d?.apiVersion !== API_VERSION) errors.push('apiVersion');
-  for (const k of ['name', 'color', 'hp', 'speed', 'size', 'pal', 'body', 'abilities']) if (!d?.[k]) errors.push(k);
+  for (const k of ['name', 'color', 'hp', 'speed', 'size', 'pal', 'parts', 'abilities']) if (!d?.[k]) errors.push(k);
   if (typeof d?.think !== 'function') errors.push('think');
   for (const [n, a] of Object.entries(d?.abilities || {})) if (typeof a.run !== 'function' || !(a.cooldown >= 0)) errors.push('abilities.' + n);
   return errors;

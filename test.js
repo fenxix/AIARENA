@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { World, STEP, validateFighter } from './engine.js';
 import { FIGHTERS, ARENAS, setup } from './fighters.js';
 import { ANIMS, frameAt, fitCamera, addFx, stepFx } from './view.js';
+import { choose, SCORERS } from './utility.js';
 
 const empty = { w: 200, h: 100, walls: [], surfaces: [] };
 const run = (w, s) => { for (let i = 0; i < s / STEP; i++) w.update(); };
@@ -70,4 +71,30 @@ test('бойцы проходят проверку и пользуются св�
     console.log(id, [...used].join(' '));
     assert.ok(used.size >= 3);
   }
+});
+
+test('обход колонны', () => {
+  const w = new World({ ...empty, walls: [{ x: 90, y: 30, w: 20, h: 40 }] });
+  const f = w.addFighter({ ...dummy, think: () => ({ goto: { x: 160, y: 50 } }) }, 40, 50, 0);
+  w.addFighter(dummy, 190, 90, 1); run(w, 5);
+  assert.ok(Math.hypot(f.x - 160, f.y - 50) < 6, `${f.x},${f.y}`);
+});
+const scene = over => ({ self: { x: 0, y: 0, hp: 85, maxHp: 85, energy: 100 }, foe: { x: 100, y: 0, hp: 100 }, dist: 100, sight: true, zones: [], shots: [], foeAbilities: {}, memory: {}, minions: 0, ready: () => true, abilities: { mend: FIGHTERS.mage.abilities.mend.info }, ...over });
+const costless = s => { s.abilities = Object.fromEntries(Object.entries(s.abilities).map(([n, i]) => [n, { ...i, cost: 0 }])); return s; };
+test('лечение при 100/75/40/15% HP', () => {
+  const at = k => choose(costless(scene({ self: { x: 0, y: 0, hp: 85 * k, maxHp: 85, energy: 100 } })));
+  assert.deepEqual([1, .75, .4, .15].map(at), [undefined, 'mend', 'mend', 'mend']);
+  assert.equal(choose(costless(scene({ dist: 20, self: { x: 0, y: 0, hp: 7, maxHp: 85, energy: 100 } }))), undefined);
+});
+test('нет трат без цели и сквозь стену; память усиливает защиту', () => {
+  const abilities = { slash: FIGHTERS.knight.abilities.slash.info, bolt: FIGHTERS.mage.abilities.bolt.info };
+  assert.equal(choose(costless(scene({ abilities, sight: false }))), undefined);
+  assert.equal(choose(costless(scene({ abilities, dist: 100 }))), 'bolt');
+  const s = scene({ dist: 40, foe: { casting: 'spin', hp: 100 }, foeAbilities: { spin: { power: 18 } } });
+  const before = SCORERS.defend(s); s.memory.foe = { spin: 3 }; assert.ok(SCORERS.defend(s) > before);
+});
+test('выход из опасной зоны', () => {
+  const w = new World(ARENAS.stone), m = w.addFighter(FIGHTERS.mage, 60, 60, 0), k = w.addFighter(dummy, 250, 60, 1);
+  w.api(k).zone({ x: 60, y: 60, delay: 1.5, r: 22, damage: 20 }); run(w, 1.3);
+  assert.ok(Math.hypot(m.x - 60, m.y - 60) > 26);
 });

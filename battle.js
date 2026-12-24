@@ -33,7 +33,7 @@ register('battle', el => {
   function frame(ms) {
     if (!canvas.isConnected) return;
     const dt = Math.min(.1, (ms - (last ?? ms)) / 1000); last = ms;
-    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+    const k = window.devicePixelRatio || 1, w = Math.max(1, Math.round(canvas.clientWidth * k)), h = Math.max(1, Math.round(canvas.clientHeight * k));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; cam = null; }
     if (!paused) {
       for (acc += dt; acc >= STEP; acc -= STEP) {

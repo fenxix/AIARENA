@@ -1,7 +1,7 @@
 # Character API, версия 1
 
 ## Описание бойца
-`apiVersion: 1, name, color, hp, speed, size, defense?, pal (с цветом leg), body (строки пикселей), extra?(px, time, state), abilities, think(s), on?.hit(api, {amount, critical})`
+`apiVersion: 1, name, color, hp, speed, size, defense?, pal (с цветом leg), parts (блоки "цвет,x,y,w,h" на сетке 22×22: back?, legs[2], body, head, arm, off?), abilities, think(s), on?.hit(api, {amount, critical})`
 
 ## think(s) → { move: {x, y}, run, use }
 self, foe, allies, dist, dir, time, arena {w, h}, walls, zones, shots, memory (своё, на весь бой), ready(name), random() (используйте вместо Math.random).
@@ -20,3 +20,9 @@ fx: hit, burst, death, trail, ring, slash, aura, rune.
 
 ## Безопасность (не реализована)
 Код бойца сейчас выполняется в основном потоке. Бесконечный цикл подвесит игру, доступ к сети и DOM не закрыт. Недоверенный код загружать нельзя. План: iframe с sandbox и строгой CSP, внутри Worker с таймаутом и terminate(), обмен только сообщениями с проверкой каждого вызова.
+
+## Восприятие и решения
+Дополнительно в think: sight (прямая видимость), path(точка) → точки маршрута, abilities и foeAbilities {type, min, max, power, sight, cost, cast}, foeMelee, minions. Вместо move можно вернуть goto: {x, y}, тогда движок обходит стены по A*.
+memory.foe — сколько раз противник начинал каждую способность; memory.results — tries/hits своих. api.heal(n).
+
+utility.js необязателен: choose(s, weights), incoming(s), SCORERS. Новый тип эффекта: функция SCORERS.тип или info.score(s, info). Описание способности: ability.info.

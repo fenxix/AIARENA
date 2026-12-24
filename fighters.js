@@ -1,5 +1,5 @@
 import { SPRITES } from './sprites.js';
-import { BRAINS, ABILITIES } from './brains.js';
+import { BRAINS, ABILITIES, INFO } from './brains.js';
 // Тестовые бойцы. Новый боец: те же поля, движок не меняется
 const aim = (api, t) => { const s = api.self(), d = Math.hypot(t.x - s.x, t.y - s.y) || 1; return { x: (t.x - s.x) / d, y: (t.y - s.y) / d, d }; };
 const melee = (range, dmg, color, opts) => (api, t) => {
@@ -47,6 +47,7 @@ export const FIGHTERS = {
 for (const [id, f] of Object.entries(FIGHTERS)) {
   Object.assign(f, SPRITES[id], { apiVersion: 1, think: BRAINS[id] });
   Object.assign(f.abilities, ABILITIES[id]);
+  for (const [n, a] of Object.entries(f.abilities)) { const [type, min = 0, max = 999, power = 0, sight] = INFO[n]; a.info = { type, min, max, power, sight: !!sight }; }
 }
 
 export const ARENAS = {
