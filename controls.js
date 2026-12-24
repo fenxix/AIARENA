@@ -23,11 +23,31 @@ export function createControls(root, canvas, toWorldDir, send) {
   stick(pad.children[0], (x, y) => { const on = Math.hypot(x, y) > .15; state.mx = on ? x : 0; state.my = on ? y : 0; }, () => { state.mx = state.my = 0; });
   stick(pad.children[1], (x, y) => {
     const l = Math.hypot(x, y);
-    state.held = true;
+    state.held = true; state.slot = 'attack';
     // порог с запасом, чтобы дрожание пальца не переключало режим
     if (l > (state.aim ? .25 : .45)) state.aim = { x: x / l, y: y / l }; else state.aim = null;
-  }, cancelled => { if (!cancelled) use('attack'); state.aim = null; state.held = false; });
-  pad.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 150); use(b.dataset.s); }));
+  }, cancelled => { if (!cancelled) use('attack'); state.aim = null; state.held = false; state.slot = null; });
+  // Нажал и отпустил — автоприцел; зажал и потянул — прицел вручную
+  pad.querySelectorAll('button').forEach(b => {
+    const slot = b.dataset.s;
+    let id = null, from;
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 150);
+      if (slot === 'dodge') return use(slot);
+      id = e.pointerId; from = [e.clientX, e.clientY]; b.setPointerCapture(id); state.slot = slot; state.aim = null;
+    });
+    b.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return;
+      const x = e.clientX - from[0], y = e.clientY - from[1], l = Math.hypot(x, y);
+      state.aim = l > 18 ? { x: x / l, y: y / l } : null;
+    });
+    const up = e => {
+      if (e.pointerId !== id) return;
+      id = null; if (e.type === 'pointerup') use(slot);
+      state.slot = null; state.aim = null;
+    };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  });
   const codes = { KeyQ: 'q', KeyE: 'e', KeyR: 'r', Digit1: '1', Digit2: '2', Digit3: '3', Space: 'dodge' };
   const keyMove = () => { state.mx = keys.has('KeyD') - keys.has('KeyA'); state.my = keys.has('KeyS') - keys.has('KeyW'); };
   let mouse = null;

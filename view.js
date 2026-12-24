@@ -1,3 +1,4 @@
+import { dashFx, kick } from './dashfx.js';
 import { sprite } from './sprites.js';
 import { drawDecor } from './decor.js';
 
@@ -59,6 +60,7 @@ export function draw(ctx, world, fx, cam, shake) {
   const { width: W, height: H } = ctx.canvas, a = world.arena;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#17132b'; ctx.fillRect(0, 0, W, H);
+  shake = Math.max(shake, kick(world));
   const jitter = () => (Math.random() - .5) * shake;
   const z = cam.zoom >= 1 ? Math.round(cam.zoom) : cam.zoom;
   ctx.setTransform(z, 0, 0, z, Math.round(W / 2 - Math.round(cam.x) * z + jitter()), Math.round(H / 2 - Math.round(cam.y) * z + jitter()));
@@ -76,9 +78,10 @@ export function draw(ctx, world, fx, cam, shake) {
     const d = f.def, state = f.status.dodge ? 'dodge' : f.state, anim = ANIMS[state], [dx, dy, leg] = frameAt(anim, f.animT || 0);
     const lift = f.status.fly ? 12 : 0, y = Math.round(f.y) - 19 - lift, frame = Math.floor((f.animT || 0) * anim.fps);
     box('#0006', f.x - 8, f.y + 2, 16, 3);
+    const [sx, sy] = dashFx(ctx, box, world, f);
     ctx.save(); ctx.translate(Math.round(f.x), Math.round(f.y) - lift);
     if (f.hp <= 0) ctx.rotate(-f.face * Math.min(1.57, f.animT * 5));
-    ctx.scale(f.face, 1);
+    ctx.scale(f.face * sx, sy);
     ctx.globalAlpha = f.hp <= 0 ? .6 : f.status.dodge ? .5 : 1;
     const flash = state === 'hit' && world.time * 20 % 2 < 1;
     for (const [px, py, c] of sprite(d, state, state === 'death' ? 0 : frame, leg)) box(flash ? '#fff' : c, px - 11 + dx, py - 19 + dy, 1, 1);

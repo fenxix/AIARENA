@@ -24,7 +24,7 @@ function aim(w, f, cmd, range, sight) {
   if (dir) hit = foes.find(({ o, d }) => d <= range + o.r && ((o.x - f.x) * dir.x + (o.y - f.y) * dir.y) / d > .93 && (!sight || lineClear(w, f, o)));
   else {
     hit = foes.find(({ o, d }) => d <= range + o.r && (!sight || lineClear(w, f, o)));
-    dir = hit ? { x: (hit.o.x - f.x) / hit.d, y: (hit.o.y - f.y) / hit.d } : f.aimDir;
+    dir = hit ? { x: (hit.o.x - f.x) / hit.d, y: (hit.o.y - f.y) / hit.d } : foes[0] ? { x: (foes[0].o.x - f.x) / foes[0].d, y: (foes[0].o.y - f.y) / foes[0].d } : f.aimDir;
   }
   f.aimDir = dir; if (Math.abs(dir.x) > .15) f.face = dir.x < 0 ? -1 : 1;
   const d = hit ? hit.d : Math.min(range, 90);

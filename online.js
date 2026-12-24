@@ -1,3 +1,4 @@
+import { drawAim } from './aim.js';
 import { iconUrl, iconOf } from './skills.js';
 import { skillMenu, ending, paint } from './matchui.js';
 import { register, go, button } from './screens.js';
@@ -168,14 +169,7 @@ export function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) 
     if (f) {
       cam = { x: f.x, y: f.y, zoom: Math.max(1, Math.round(Math.min(w / 220, h / 140))) };
       draw(ctx, world, fx, cam, 0);
-      if (held) {
-        const foe = world.fighters()[1 - mine], d = aim || (foe && { x: foe.x - f.x, y: foe.y - f.y });
-        if (d) { const n = Math.hypot(d.x, d.y) || 1; ctx.strokeStyle = aim ? '#ffc247' : '#5ce1e6'; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.lineTo(w / 2 + d.x / n * 70 * cam.zoom, h / 2 + d.y / n * 70 * cam.zoom); ctx.stroke(); }
-      }
-      if (!ended && (result || f.hp <= 0)) {
-        ended = true;
-        ending(box, result?.winner === mine ? 'win' : result?.winner < 0 ? 'draw' : 'dead', exit);
-      }
+      if (pad.state.slot) drawAim(ctx, f, cam, defs[mine], pad.state.slot, pad.state.aim, world.fighters()[1 - mine]);
       const names = slots(defs[mine]), off = f.hp <= 0 || f.status.stun || result;
       for (const b of pad.pad.querySelectorAll('button')) {
         const s = b.dataset.s;
