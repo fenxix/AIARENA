@@ -3,8 +3,9 @@ import { lineClear } from './nav.js';
 const STEP = 1 / 60;
 export function slots(def) {
   const ids = Object.keys(def.abilities), r = ids.length > 1 ? [...ids].sort((a, b) => def.abilities[b].cooldown - def.abilities[a].cooldown)[0] : undefined;
-  const [q, e] = ids.filter(i => i !== r);
-  return { q, e, r };
+  // остальные способности получают кнопки 1, 2, 3…
+  const [q, e, ...more] = ids.filter(i => i !== r);
+  return { q, e, r, ...Object.fromEntries(more.slice(0, 3).map((id, i) => [String(i + 1), id])) };
 }
 export const isMelee = def => Object.values(def.abilities).every(a => a.info?.type !== 'damage' || a.info.max < 40);
 export function control(f) { Object.assign(f, { manual: true, input: { mx: 0, my: 0 }, ult: 0, atkCd: 0, dodgeCd: 0, casts: [], aimDir: { x: f.team ? -1 : 1, y: 0 } }); }
@@ -39,7 +40,7 @@ export function press(w, f, cmd) {
     w.setState(f, 'attack', .2);
     return true;
   }
-  const name = ['q', 'e', 'r'].includes(cmd.slot) ? slots(f.def)[cmd.slot] : null, a = f.def.abilities[name];
+  const name = ['q', 'e', 'r', '1', '2', '3'].includes(cmd.slot) ? slots(f.def)[cmd.slot] : null, a = f.def.abilities[name];
   if (!a) return false;
   if (cmd.slot === 'r') { if (f.ult < 100) return false; f.ult = 0; }
   else { if (f.cd[name] > 0 || f.energy < (a.cost || 0)) return false; f.energy -= a.cost || 0; f.cd[name] = a.cooldown; }

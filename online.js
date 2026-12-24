@@ -172,7 +172,11 @@ function startMatch(el, { match, arena, defs, isHost, send, exit, bot }) {
       }
       const ult = Math.floor(f.ult || 0), r = pad.pad.querySelector('[data-s=r]'), names = slots(defs[mine]);
       r.textContent = ult >= 100 ? 'R' : ult + '%'; r.classList.toggle('full', ult >= 100);
-      for (const s of ['q', 'e']) { const b = pad.pad.querySelector(`[data-s=${s}]`), cd = f.cd?.[names[s]]; b.hidden = !names[s]; b.textContent = cd > 0 ? Math.ceil(cd) : s.toUpperCase(); }
+      for (const s of ['q', 'e', '1', '2', '3']) {
+        const b = pad.pad.querySelector(`[data-s="${s}"]`), cd = f.cd?.[names[s]];
+        b.hidden = !names[s]; b.textContent = cd > 0 ? Math.ceil(cd) : s.toUpperCase();
+        b.style.opacity = names[s] && (cd > 0 || f.energy < (defs[mine].abilities[names[s]].cost || 0)) ? .45 : '';
+      }
       hud.textContent = result ? (result.winner < 0 ? 'Ничья' : result.winner === mine ? 'Победа!' : 'Поражение')
         : world.fighters().map(p => `${p.def.name}: ${Math.ceil(p.hp)}`).join('  |  ');
     }
