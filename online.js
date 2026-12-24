@@ -78,7 +78,7 @@ register('bot', el => screen(el, async (body, act) => {
   mode.onchange = () => (more.hidden = mode.value === '1'); mode.onchange();
   arena.append(...Object.entries(ARENAS).map(([k, a]) => new Option(a.name, k)));
   if (lastBot.arena) arena.value = lastBot.arena;
-  const defOf = key => { const i = items.find(x => 'u:' + x.id === key); return i ? build({ manifest: i.manifest, data: i.data }) : FIGHTERS[key]; };
+  const defOf = key => { const i = items.find(x => 'u:' + x.id === key); return i ? build(i) : FIGHTERS[key]; };
   body.append(make('label', { textContent: 'Твой боец' }), mine, make('label', { textContent: 'Боец бота' }), foe, make('label', { textContent: 'Противники' }), mode, more, make('label', { textContent: 'Арена' }), arena,
     act('В бой', async () => {
       const keys = [mine.value, foe.value, ...(mode.value === '1' ? [] : extra.map(s => s.value))];
@@ -97,7 +97,7 @@ register('room', el => screen(el, async (body, act, status) => {
   const choice = make('select'), arena = make('select', { hidden: !isHost });
   choice.append(...Object.entries(FIGHTERS).map(([k, f]) => new Option(f.name, k)));
   arena.append(...Object.entries(ARENAS).map(([k, a]) => new Option(a.name, k)));
-  const myPick = () => { const item = items.find(i => 'u:' + i.id === choice.value); return item ? { pack: { manifest: item.manifest, data: item.data } } : { key: choice.value }; };
+  const myPick = () => { const item = items.find(i => 'u:' + i.id === choice.value); return item ? { pack: { manifest: item.manifest, data: item.data, art: item.art } } : { key: choice.value }; };
   const foeLine = make('p', { textContent: 'Ждём второго игрока…' });
   let foe = null, game = null, seq = 0;
   const channel = sb.channel('room:' + id, { config: { presence: { key: me.id } } });

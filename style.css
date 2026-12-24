@@ -145,3 +145,4 @@ button.exit:hover,button.exit:focus-visible{background:#d9455a;color:#fff}
 @keyframes drip{to{transform:translateY(105vh)}}
 @keyframes quake{25%{transform:translate(-10px,4px)}75%{transform:translate(10px,-4px)}}
 @media (prefers-reduced-motion:reduce){.spark{display:none}.mdialog.end h2{animation:none!important}}
+.preview{width:256px;max-width:100%;margin:auto;image-rendering:pixelated}

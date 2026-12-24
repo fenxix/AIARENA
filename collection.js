@@ -2,8 +2,9 @@ import { skillRow, ordered } from './skills.js';
 import { register, go, button } from './screens.js';
 import { FIGHTERS } from './fighters.js';
 import { sprite } from './sprites.js';
-import { unzip, readPack, build, makePrompt, similar } from './pack.js';
+import { unzip, readPack, build, similar } from './pack.js';
 import { loading } from './loading.js';
+import { drawArt } from './art.js';
 import { openMenu } from './picker.js';
 
 const make = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -42,6 +43,7 @@ async function importFiles(list, step, check) {
 
 export function portrait(def) {
   const c = make('canvas', { width: 26, height: 26, className: 'portrait' }), x = c.getContext('2d');
+  if (def.art) { c.width = c.height = 96; def.art.ready.then(() => { x.translate(48, 87); drawArt(x, def.art, 'idle', 0, 96); }, () => {}); return c; }
   for (const [px, py, color] of sprite(def)) { x.fillStyle = color; x.fillRect(px + 2, py + 2, 1, 1); }
   return c;
 }
@@ -75,7 +77,7 @@ register('fighters', (el, message = '') => {
     for (const it of items) {
       const m = it.manifest, line = t => make('p', { textContent: t });
       const save = change => tx('readwrite', change).then(() => go('fighters'), e => (status.textContent = e.message));
-      const star = button(it.favorite ? '★' : '☆', () => save(s => s.put({ id: it.id, manifest: m, data: it.data, added: it.added, favorite: !it.favorite })));
+      const star = button(it.favorite ? '★' : '☆', () => save(s => s.put({ id: it.id, manifest: m, data: it.data, art: it.art, added: it.added, favorite: !it.favorite })));
       star.className = it.favorite ? 'star on' : 'star';
       star.ariaLabel = it.favorite ? 'Убрать из избранного' : 'В избранное';
       const details = () => {
@@ -96,12 +98,3 @@ register('fighters', (el, message = '') => {
   }, e => (status.textContent = `Хранилище недоступно: ${e?.message}`));
 });
 
-register('creator', el => {
-  el.classList.add('wide');
-  const text = make('textarea', { readOnly: true, rows: 10 });
-  const copy = button('Скопировать промпт', () => navigator.clipboard.writeText(text.value).then(() => (copy.textContent = 'Скопировано'), () => text.select()));
-  let mine = [];
-  const fill = () => { text.value = makePrompt(mine); copy.textContent = 'Скопировать промпт'; };
-  fill(); loadCollection().then(items => { mine = items; fill(); }, () => {});
-  el.append(button('В меню', () => go('menu')), make('p', { textContent: 'Отправьте промпт Claude, ChatGPT или Gemini, сохраните два файла и импортируйте их в разделе «Коллекция».' }), copy, button('Другая идея', () => fill()), text);
-});

@@ -1,5 +1,6 @@
 import { dashFx, kick } from './dashfx.js';
 import { sprite } from './sprites.js';
+import { drawArt } from './art.js';
 import { drawDecor } from './decor.js';
 
 // frames: [dx, dy, шаг ног]; любое число кадров
@@ -83,6 +84,7 @@ export function draw(ctx, world, fx, cam, shake) {
     if (f.hp <= 0) ctx.rotate(-f.face * Math.min(1.57, f.animT * 5));
     ctx.scale(f.face * sx, sy);
     ctx.globalAlpha = f.hp <= 0 ? .6 : f.status.dodge ? .5 : 1;
+    if (d.art) drawArt(ctx, d.art, state, f.animT || 0);
     const flash = state === 'hit' && world.time * 20 % 2 < 1;
     for (const [px, py, c] of sprite(d, state, state === 'death' ? 0 : frame, leg)) box(flash ? '#fff' : c, px - 11 + dx, py - 19 + dy, 1, 1);
     ctx.restore(); ctx.globalAlpha = 1;
@@ -91,7 +93,7 @@ export function draw(ctx, world, fx, cam, shake) {
     if (f.status.stun) box('#ffc247', f.x - 1 + Math.sin(world.time * 10) * 5, y - 9, 2, 2);
   }
   for (const e of world.entities.values()) if (e.kind === 'shot') { box(e.color, e.x - e.r, e.y - e.r, e.r * 2, e.r * 2); box('#fff', e.x, e.y, 1, 1); }
-  for (const e of world.entities.values()) if (e.kind === 'minion' || e.kind === 'echo' || e.kind === 'clone') { ctx.globalAlpha = .55; for (const [px, py, c] of sprite(e.def)) box(c, e.x - 11 + px, e.y - 19 + py, 1, 1); }
+  for (const e of world.entities.values()) if (e.kind === 'minion' || e.kind === 'echo' || e.kind === 'clone') { ctx.globalAlpha = .55; if (e.def.art) { ctx.save(); ctx.translate(e.x, e.y); drawArt(ctx, e.def.art, 'walk', world.time); ctx.restore(); } for (const [px, py, c] of sprite(e.def)) box(c, e.x - 11 + px, e.y - 19 + py, 1, 1); }
   ctx.globalAlpha = 1;
   drawDecor(box, world, 'air');
   for (const p of fx) {

@@ -5,6 +5,7 @@ import { checkUpdate } from './pwa.js';
 import './online.js';
 import './battle.js';
 import './picker.js';
+import './genart.js';
 import { loadCollection } from './collection.js';
 import { loading } from './loading.js';
 

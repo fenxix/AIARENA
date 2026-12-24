@@ -2,6 +2,7 @@
 import { SCORERS, choose } from './utility.js';
 import { adapt, isTyped } from './legacy.js';
 import { flee } from './brains.js';
+import { makeArt } from './art.js';
 
 import { ACTIONS, normalize, check, clean, describe } from './actions.js';
 
@@ -49,16 +50,19 @@ export async function readPack(files) {
     try { return JSON.parse(text); } catch { need(false, name, 'это не корректный JSON'); }
   };
   const pack = { manifest: await json('manifest.json'), data: await json('fighter.json') };
+  if (files.has(base + 'character.svg')) pack.art = { svg: await files.get(base + 'character.svg')(), anim: files.has(base + 'animation.json') ? await json('animation.json') : {} };
   build(pack, true);
   return pack;
 }
 
-export function build({ manifest: m, data: d }, strict = false) {
+export function build({ manifest: m, data: d, art }, strict = false) {
   need(m && typeof m.id === 'string' && /^[\w-]{1,40}$/.test(m.id), 'manifest.json', 'id: латиница, цифры, - и _');
   need(typeof m.name === 'string' && m.name.length <= 40, 'manifest.json', 'name: строка до 40 знаков');
   need(m.apiVersion === 1 || m.apiVersion === 2, 'manifest.json', `Версия API ${m.apiVersion} не поддерживается. Игра поддерживает API 1 и 2`);
   const F = 'fighter.json';
-  need(d?.pal && Object.values(d.pal).every(c => COLOR.test(c)), F, 'pal: цвета вида #rrggbb');
+  need(d, F, 'нет данных');
+  if (art) d = { ...d, pal: {}, parts: { body: 'a,0,0,1,1' } }, d.pal.a = '#000000';
+  need(d.pal && Object.values(d.pal).every(c => COLOR.test(c)), F, 'pal: цвета вида #rrggbb');
   const P = d.parts, list = [P?.back, ...(P?.legs || []), P?.body, P?.head, P?.arm, P?.off].filter(Boolean);
   need(P?.body && (!P.legs || Array.isArray(P.legs) && P.legs.length <= 2), F, 'parts: нужен body; legs — не больше двух');
   let total = 0;
@@ -102,7 +106,7 @@ export function build({ manifest: m, data: d }, strict = false) {
   }
   const keep = num(d.brain?.keep, 0, 200), weights = d.brain?.weights || {};
   return {
-    apiVersion: 1, id: m.id, name: m.name, color: COLOR.test(d.color) ? d.color : '#ffc247',
+    apiVersion: 1, ...(art && { art: makeArt(art.svg, art.anim) }), id: m.id, name: m.name, color: COLOR.test(d.color) ? d.color : '#ffc247',
     hp: num(d.hp, 1, 1e6, 100), speed: num(d.speed, 0, 150, 40), size: num(d.size, 3, 12, 5), defense: num(d.defense, 0, 1),
     pal: { ...d.pal }, parts: { ...P, legs: P.legs || [] }, abilities,
     think: s => {

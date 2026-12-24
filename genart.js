@@ -1,0 +1,75 @@
+// Экран создания бойца
+import { register, go, button } from './screens.js';
+import { supabase } from './supabase-client.js';
+import { loading } from './loading.js';
+import { build, makePrompt } from './pack.js';
+
+import { cleanSvg, drawArt, zip } from './art.js';
+const prompt = idea => makePrompt([]).replace(/ВНЕШНОСТЬ:[\s\S]*?fighter\.json:/, 'fighter:') + `
+
+ИДЕЯ ИГРОКА (главная, следуй ей): ${idea}
+ФОРМАТ ОТВЕТА заменяет всё сказанное выше о файлах: один JSON без пояснений {"manifest":{...},"fighter":{... без pal и parts},"svg":"<svg ...>","animation":{"type":"biped|quadruped|spider|fly|slime|snake|golem","parts":[{"id","role":"body|head|arm|leg|wing|tail|segment","pivot":[x,y]}]}}
+SVG: профессиональный пиксельный спрайт, viewBox 0 0 96 96, лицом вправо, низ ног на y=90, прозрачный фон. Цельный силуэт, тёмный контур, 3 тона на материал, свет сверху слева. Каждая часть тела — отдельная группа <g id> верхнего уровня в порядке от дальней к ближней; pivot — сустав. Только path, rect, circle, ellipse, polygon, g и градиенты; без style, text, image, ссылок.`;
+
+async function generate(idea) {
+  const sb = await supabase();
+  const { data, error } = await sb.functions.invoke('generate', { body: { prompt: prompt(idea) } });
+  if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || 'Генератор недоступен. Проверь вход в аккаунт и функцию generate в Supabase.');
+  return data.text;
+}
+
+async function assemble(reply) {
+  let r;
+  try { r = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1)); } catch { throw new Error('Ответ ИИ не является корректным JSON'); }
+  const art = { svg: cleanSvg(r.svg), anim: r.animation || {} };
+  const def = build({ manifest: r.manifest, data: r.fighter, art });
+  await def.art.ready;
+  const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), x = c.getContext('2d');
+  x.imageSmoothingEnabled = false; x.translate(128, 232); drawArt(x, def.art, 'idle', 0, 240);
+  const png = new Uint8Array(await (await new Promise(ok => c.toBlob(ok))).arrayBuffer());
+  const blob = zip({ 'manifest.json': JSON.stringify(r.manifest), 'fighter.json': JSON.stringify(r.fighter), 'character.svg': art.svg, 'animation.json': JSON.stringify(art.anim), 'preview.png': png });
+  return { r, def, blob };
+}
+
+const make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+register('creator', el => {
+  el.classList.add('wide');
+  const idea = make('textarea', { rows: 3, maxLength: 1500, placeholder: 'Опиши своего бойца' });
+  const reply = make('textarea', { rows: 3, placeholder: 'Без генератора: вставь сюда ответ ИИ на скопированный промпт' });
+  const status = make('p'), result = make('div', { className: 'form' });
+  async function run(source) {
+    let cancelled = false;
+    const screen = loading({ title: 'Создаём нового бойца', hero: true, cancel: () => (cancelled = true) });
+    screen.start();
+    try {
+      screen.stage(source ? 'Проверяем бойца…' : 'Придумываем необычное существо и его облик…');
+      const text = source || await generate(idea.value.trim());
+      if (cancelled) return;
+      screen.stage('Создаём графику и упаковываем файлы…');
+      const made = await assemble(text);
+      if (cancelled) return;
+      await screen.done('Почти готово!'); show(made);
+    } catch (e) { if (!cancelled) { status.textContent = e.message; screen.fail(e.message, () => run(source)); } }
+  }
+  function show({ r, def, blob }) {
+    const c = make('canvas', { width: 256, height: 256, className: 'preview' }), x = c.getContext('2d'), start = performance.now();
+    const states = ['idle', 'walk', 'run', 'attack', 'cast', 'hit'];
+    const frame = ms => {
+      if (!c.isConnected) return;
+      const t = (ms - start) / 1000;
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 256, 256); x.imageSmoothingEnabled = false; x.translate(128, 225);
+      drawArt(x, def.art, states[Math.floor(t / 1.5) % states.length], t % 1.5, 200);
+      requestAnimationFrame(frame);
+    };
+    const name = def.name.replace(/[\\/:*?"<>|]/g, '_');
+    result.replaceChildren(c, make('h2', { textContent: def.name }),
+      make('p', { textContent: `${r.manifest.description || ''}\nHP ${def.hp} · скорость ${def.speed} · защита ${def.defense}\n` + Object.values(def.abilities).map(a => `${a.name}: ${a.description || ''}`).join('\n') }),
+      button('Скачать ZIP', () => { const a = make('a', { href: URL.createObjectURL(blob), download: name + '.zip' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }),
+      button('Создать заново', () => { result.replaceChildren(); idea.focus(); }));
+    requestAnimationFrame(frame);
+  }
+  const need = fn => () => (idea.value.trim() ? fn() : (status.textContent = 'Сначала опиши бойца'));
+  el.append(button('В меню', () => go('menu')), idea, button('Создать', need(() => run())),
+    button('Скопировать промпт', need(() => navigator.clipboard.writeText(prompt(idea.value.trim())).then(() => (status.textContent = 'Промпт скопирован')))),
+    reply, button('Собрать из ответа', () => run(reply.value)), status, result);
+});
