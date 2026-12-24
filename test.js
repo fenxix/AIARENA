@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, STEP } from './engine.js';
+import { World, STEP, validateFighter } from './engine.js';
 import { FIGHTERS, ARENAS, setup } from './fighters.js';
 import { ANIMS, frameAt, fitCamera, addFx, stepFx } from './view.js';
 
@@ -50,4 +50,24 @@ test('все пары доводят бой до конца без ошибок 
     assert.equal(w.time, fight([a, b], arena).time);
   }));
   assert.deepEqual(stuck, []);
+});
+
+test('API этапа 3: стена, клоны, поле, трансформация, событие', () => {
+  const [w, a, b] = pair(); const api = w.api(a);
+  api.barrier({ x: 100, y: 0, w: 5, h: 5, life: .1 }); api.summon({ life: .1 }); api.field({ x: 100, y: 50, r: 80, pull: 50, life: 1 }); api.transform({ scale: 2 }, .1);
+  const x = b.x; run(w, .05); assert.ok(b.x > x - 1); assert.equal(a.r, a.def.size * 2);
+  run(w, .2); assert.equal(w.walls.length, 0); assert.equal(a.r, a.def.size);
+  b.def = { ...dummy, on: { hit: () => { throw new Error('bad'); } } }; api.damage(b.id, 1); assert.equal(b.error, 'bad');
+});
+test('бойцы проходят проверку и пользуются своими приёмами', () => {
+  for (const [id, def] of Object.entries(FIGHTERS)) {
+    assert.deepEqual(validateFighter(def), [], id);
+    const used = new Set();
+    for (const foe of Object.keys(FIGHTERS).filter(k => k !== id)) for (let seed = 1; seed < 4; seed++) {
+      const w = new World(ARENAS.stone, seed * 99); setup(w, [id, foe]);
+      for (let i = 0; i < 3600 && !w.over; i++) { w.update(); w.events.length = 0; const p = w.fighters()[0].pending; if (p) used.add(p.name); }
+    }
+    console.log(id, [...used].join(' '));
+    assert.ok(used.size >= 3);
+  }
 });

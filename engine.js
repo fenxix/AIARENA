@@ -14,7 +14,7 @@ export class World {
     this.entities.set(e.id, e); return e;
   }
   addFighter(def, x, y, team) {
-    return this.spawn({ kind: 'fighter', def, x, y, team, r: def.size, hp: def.hp, cd: {}, status: {}, state: 'idle', stateT: 0, kx: 0, ky: 0, detour: 0, face: 1, pending: null });
+    return this.spawn({ kind: 'fighter', def, x, y, team, r: def.size, hp: def.hp, cd: {}, status: {}, state: 'idle', stateT: 0, kx: 0, ky: 0, detour: 0, face: 1, pending: null, memory: {}, energy: 100, mod: null });
   }
   fighters() { return [...this.entities.values()].filter(e => e.kind === 'fighter'); }
   fx(type, x, y, color, size = 8, angle = 0) { this.events.push({ type, x, y, color, size, angle }); }
@@ -24,11 +24,12 @@ export class World {
   damage(e, amount, { from, push = 0, crit = 0 } = {}) {
     if (!e || e.hp <= 0 || e.status.dodge) return false;
     const critical = crit > 0 && this.random() < crit;
-    e.hp = Math.max(0, e.hp - Math.max(1, amount * (critical ? 2 : 1) * (1 - (e.def.defense || 0))));
+    e.hp = Math.max(0, e.hp - Math.max(1, amount * (critical ? 2 : 1) * (1 - (e.mod?.defense ?? e.def.defense ?? 0))));
     if (from && push) { const d = dist(from, e) || 1; e.kx += (e.x - from.x) / d * push; e.ky += (e.y - from.y) / d * push; }
     this.fx(critical ? 'burst' : 'hit', e.x, e.y, critical ? '#fff' : '#ff6b6b', 8);
     if (e.hp === 0) { this.setState(e, 'death'); e.pending = null; this.fx('death', e.x, e.y, e.def.color, 30); }
     else if (!e.pending) this.setState(e, 'hit', .12);
+    if (e.hp > 0) try { e.def.on?.hit?.(this.api(e), Object.freeze({ amount, critical })); } catch (x) { this.fail(e, x); }
     return true;
   }
   area(owner, x, y, r, amount, opts = {}) {
@@ -43,14 +44,22 @@ export class World {
       this.fx('burst', w.x + w.w / 2, w.y + w.h / 2, '#b9b2d6', 20); return false;
     });
   }
+  fail(f, error) { f.error = error.message; f.hp = 0; this.setState(f, 'death'); }
   view(f) {
-    return Object.freeze({ id: f.id, x: f.x, y: f.y, hp: f.hp, maxHp: f.def.hp, state: f.state });
+    return Object.freeze({ id: f.id, x: f.x, y: f.y, hp: f.hp, maxHp: f.def.hp, state: f.state, energy: f.energy, boosted: !!f.mod, casting: f.pending?.name, status: Object.keys(f.status) });
   }
   // Единственное, что видит код способностей
   api(f) {
     const get = id => this.entities.get(id);
     return Object.freeze({
       self: () => this.view(f),
+      summon: ({ x = f.x, y = f.y, speed = 40, damage = 2, life = 3 }) => {
+        if ([...this.entities.values()].filter(e => e.kind === 'minion' && e.owner === f).length >= 6) return;
+        this.spawn({ kind: 'minion', owner: f, team: f.team, x, y, speed, damage, life: Math.min(life, 10), hitT: 0, def: f.def });
+      },
+      barrier: ({ x, y, w, h, hp = 20, life = 3 }) => { this.walls.push({ x, y, w: Math.min(w, 60), h: Math.min(h, 60), hp, life: Math.min(life, 10) }); },
+      field: ({ x, y, r, pull, life, color }) => { this.spawn({ kind: 'field', team: f.team, x, y, r, pull, life: Math.min(life, 10), color }); },
+      transform: ({ speed = 1, defense, scale = 1 }, seconds) => { f.mod = { speed, defense, scale, t: seconds }; f.r = f.def.size * scale; },
       damage: (id, n, o) => this.damage(get(id), n, { from: f, ...o }),
       area: (x, y, r, n, o) => this.area(f, x, y, r, n, o),
       shoot: ({ dx, dy, speed = 150, damage = 8, r = 2, color = '#fff', push = 0 }) =>
@@ -80,10 +89,15 @@ export class World {
     const d = dist(f, foe) || 1, dir = { x: (foe.x - f.x) / d, y: (foe.y - f.y) / d };
     f.face = dir.x < 0 ? -1 : 1;
     const ready = n => !(f.cd[n] > 0);
-    const intent = f.def.think({ self: this.view(f), foe: this.view(foe), dist: d, dir, ready, random: () => this.random() }) || {};
+    const intent = f.def.think({ self: this.view(f), foe: this.view(foe), dist: d, dir, ready, random: () => this.random(), time: this.time, memory: f.memory,
+      allies: this.fighters().filter(o => o !== f && o.team === f.team && o.hp > 0).map(o => this.view(o)),
+      zones: [...this.entities.values()].filter(e => e.kind === 'zone' && e.owner.team !== f.team).map(({ x, y, r }) => ({ x, y, r })),
+      shots: [...this.entities.values()].filter(e => e.kind === 'shot' && e.team !== f.team).map(({ x, y, vx, vy }) => ({ x, y, vx, vy })),
+      walls: this.walls.map(w => ({ ...w })), arena: { w: this.arena.w, h: this.arena.h } }) || {};
     const a = f.def.abilities[intent.use];
-    if (a && ready(intent.use)) {
-      f.cd[intent.use] = a.cooldown; f.pending = { a, target: foe.id };
+    if (a && ready(intent.use) && f.energy >= (a.cost || 0)) {
+      f.energy -= a.cost || 0;
+      f.cd[intent.use] = a.cooldown; f.pending = { a, name: intent.use, target: foe.id };
       return this.setState(f, a.cast ? 'cast' : 'attack', a.cast || .25);
     }
     let { x = 0, y = 0 } = intent.move || {};
@@ -92,7 +106,8 @@ export class World {
     x /= len; y /= len;
     if (f.detour > 0) [x, y] = [-y, x];
     const ground = this.arena.surfaces.find(s => f.x > s.x && f.x < s.x + s.w && f.y > s.y && f.y < s.y + s.h);
-    const speed = f.def.speed * (intent.run ? 1.35 : 1) * (f.status.slow ? .5 : 1) * (ground?.speed || 1);
+    const speed = f.def.speed * (intent.run ? 1.35 : 1) * (f.status.slow ? .5 : 1) * (ground?.speed || 1) * (f.mod?.speed || 1);
+    if (intent.run && this.random() < .2) this.fx('trail', f.x, f.y + 3, f.def.color, 2);
     f.x += x * speed * STEP; f.y += y * speed * STEP;
     this.setState(f, intent.run ? 'run' : 'walk');
   }
@@ -101,6 +116,8 @@ export class World {
     for (const k in f.cd) f.cd[k] -= STEP;
     for (const k in f.status) if ((f.status[k] -= STEP) <= 0) delete f.status[k];
     if (f.hp <= 0) return;
+    f.energy = Math.min(100, f.energy + 8 * STEP);
+    if (f.mod && (f.mod.t -= STEP) <= 0) { f.mod = null; f.r = f.def.size; }
     f.x += f.kx * STEP; f.y += f.ky * STEP; f.kx *= .88; f.ky *= .88;
     f.detour -= STEP; f.stateT -= STEP;
     try {
@@ -115,12 +132,13 @@ export class World {
       }
     } catch (error) {
       // Ошибка в коде бойца выключает только его
-      f.error = error.message; f.hp = 0; this.setState(f, 'death');
+      this.fail(f, error);
     }
     if (this.collide(f) && f.detour < -.5) f.detour = .6;
   }
   update() {
     this.time += STEP;
+    this.walls = this.walls.filter(w => !w.life || (w.life -= STEP) > 0);
     for (const e of [...this.entities.values()]) {
       if (e.kind === 'fighter') this.updateFighter(e);
       else if (e.kind === 'shot') {
@@ -135,6 +153,16 @@ export class World {
         this.fx('aura', e.x, e.y, e.color, e.r);
         if ((e.life -= STEP) <= 0) { this.area(e.owner, e.x, e.y, e.r, e.damage); this.fx('burst', e.x, e.y, e.color, e.r); e.active = false; }
       }
+      else if (e.kind === 'field') {
+        this.fx('aura', e.x, e.y, e.color, e.r * (e.life % .5 + .3));
+        for (const f of this.fighters()) { const d = dist(e, f); if (f.team !== e.team && f.hp > 0 && d < e.r && d > 2) { f.x += (e.x - f.x) / d * e.pull * STEP; f.y += (e.y - f.y) / d * e.pull * STEP; this.collide(f); } }
+        e.active = (e.life -= STEP) > 0;
+      } else if (e.kind === 'minion') {
+        const foe = this.fighters().find(f => f.team !== e.team && f.hp > 0), d = foe ? dist(e, foe) || 1 : 0;
+        if (foe && d > foe.r + 4) { e.x += (foe.x - e.x) / d * e.speed * STEP; e.y += (foe.y - e.y) / d * e.speed * STEP; }
+        else if (foe && (e.hitT -= STEP) <= 0) { this.damage(foe, e.damage, { from: e }); e.hitT = .8; }
+        e.active = (e.life -= STEP) > 0 && e.owner.hp > 0;
+      }
       e.update?.(this, e);
       if (!e.active) this.entities.delete(e.id);
     }
@@ -146,4 +174,14 @@ export class World {
       a.x -= x; a.y -= y; b.x += x; b.y += y; this.collide(a); this.collide(b);
     }));
   }
+}
+
+export const API_VERSION = 1;
+export function validateFighter(d) {
+  const errors = [];
+  if (d?.apiVersion !== API_VERSION) errors.push('apiVersion');
+  for (const k of ['name', 'color', 'hp', 'speed', 'size', 'pal', 'body', 'abilities']) if (!d?.[k]) errors.push(k);
+  if (typeof d?.think !== 'function') errors.push('think');
+  for (const [n, a] of Object.entries(d?.abilities || {})) if (typeof a.run !== 'function' || !(a.cooldown >= 0)) errors.push('abilities.' + n);
+  return errors;
 }
