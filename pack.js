@@ -1,5 +1,6 @@
 // Импорт без исполнения кода: боец = manifest.json + fighter.json (только данные)
 import { SCORERS, choose } from './utility.js';
+import { adapt, isTyped } from './legacy.js';
 import { flee } from './brains.js';
 
 import { ACTIONS, normalize, check, clean, describe } from './actions.js';
@@ -48,11 +49,11 @@ export async function readPack(files) {
     try { return JSON.parse(text); } catch { need(false, name, 'это не корректный JSON'); }
   };
   const pack = { manifest: await json('manifest.json'), data: await json('fighter.json') };
-  build(pack);
+  build(pack, true);
   return pack;
 }
 
-export function build({ manifest: m, data: d }) {
+export function build({ manifest: m, data: d }, strict = false) {
   need(m && typeof m.id === 'string' && /^[\w-]{1,40}$/.test(m.id), 'manifest.json', 'id: латиница, цифры, - и _');
   need(typeof m.name === 'string' && m.name.length <= 40, 'manifest.json', 'name: строка до 40 знаков');
   need(m.apiVersion === 1 || m.apiVersion === 2, 'manifest.json', `Версия API ${m.apiVersion} не поддерживается. Игра поддерживает API 1 и 2`);
@@ -77,19 +78,23 @@ export function build({ manifest: m, data: d }) {
     need(a && /^[\w-]{1,30}$/.test(a.id), F, 'у способности нет id');
     need(Object.hasOwn(SCORERS, a.type), F, `${a.id}: type один из ${Object.keys(SCORERS)}`);
     need(Array.isArray(a.do) && a.do.length <= 8, F, `${a.id}: do — список до 8 действий`);
-    const acts = a.do.map(normalize);
+    const typed = a.do.some(isTyped);
+    const acts = a.do.flatMap(o => { try { return adapt(o, a); } catch (e) { need(false, F, `${a.id}: ${e.message}`); } }).map(normalize);
     for (const o of acts) {
       const error = check(o, a.id, m.apiVersion === 2);
       need(!error, F, error);
+      const extra = strict && m.apiVersion === 2 && Object.keys(o).find(k => k !== 'op' && !Object.hasOwn(ACTIONS[o.op].params, k));
+      need(!extra, F, `${a.id}: неизвестное поле ${extra} в действии ${o.op}`);
       need(m.apiVersion === 2 || !ACTIONS[o.op].v2, F, `${a.id}: действие ${o.op} требует apiVersion 2`);
     }
-    const steps = acts.map(clean), back = steps.find(o => o.op === 'rewind'), flips = steps.some(o => o.op === 'gravity');
+    const steps = acts.map(clean), back = steps.find(o => o.op === 'rewind'), flips = steps.some(o => o.op === 'gravity'), echo = steps.some(o => o.op === 'echo'), pop = steps.some(o => o.op === 'collapse');
     const range = [num(a.range?.[0], 0, 999), num(a.range?.[1], 0, 999, 999)];
+    const own = echo && a.type === 'summon' ? (s, i) => s.echoes < 2 && s.dist >= i.min && s.dist <= i.max ? 3 : 0 : pop ? (s, i) => SCORERS[a.type](s, i) * (1 + s.echoes * .3) : null;
     abilities[a.id] = {
-      cooldown: num(a.cooldown, .2, 600, 2), cost: num(a.cost, 0, 100), cast: num(a.cast, 0, 5),
+      cooldown: num(a.cooldown, .2, 600, 2), cost: num(a.cost, 0, 100), cast: num(typed ? a.cast / 10 : a.cast, 0, 5),
       info: { type: a.type, min: range[0], max: range[1], power: num(a.power, 0, 1e6), sight: !!a.sight,
         // не тратить зря: гравитация уже действует или ещё нет истории для возврата
-        ...((back || flips) && { score: (s, i) => flips && s.gravity || back && s.time < back.seconds ? 0 : SCORERS[a.type](s, i) }) },
+        ...((back || flips) && { score: (s, i) => flips && s.gravity || back && s.time < back.seconds ? 0 : SCORERS[a.type](s, i) }), ...(own && { score: own }) },
       run: (api, t) => { const s = api.self(), dist = Math.hypot(t.x - s.x, t.y - s.y); steps.forEach(o => ACTIONS[o.op].run({ ...o, color: o.color ?? (COLOR.test(d.color) ? d.color : '#ffc247') }, api, t, dist, { range })); }
     };
   }

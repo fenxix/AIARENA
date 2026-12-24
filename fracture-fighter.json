@@ -1,0 +1,199 @@
+{
+  "color": "#B51F32",
+  "hp": 125,
+  "speed": 92,
+  "size": 9,
+  "defense": 0.28,
+  "pal": {
+    "k": "#09090D",
+    "r": "#B51F32",
+    "w": "#F4F0EA"
+  },
+  "parts": {
+    "body": "k,5,2,12,16;k,3,5,16,11;k,6,0,10,4;k,7,17,8,3;r,4,4,2,9;r,16,5,2,8;w,8,3,2,2;w,12,4,2,2;r,9,7,5,2;w,10,8,2,2",
+    "head": "k,7,0,8,5;k,5,2,12,7;r,6,3,2,5;r,16,3,2,5;w,8,1,2,2;w,13,1,2,2;r,10,4,3,2",
+    "off": "k,1,7,4,7;k,17,7,4,7;r,2,9,2,4;r,18,9,2,4",
+    "back": "k,4,3,3,12;k,15,3,3,12;r,3,5,1,8;r,18,5,1,8",
+    "legs": [
+      "k,6,17,4,4;k,5,20,5,2;r,6,19,2,2",
+      "k,12,17,4,4;k,12,20,5,2;r,14,19,2,2"
+    ]
+  },
+  "brain": {
+    "keep": 115,
+    "style": "orbit",
+    "weights": {
+      "damage": 1.25,
+      "control": 1.15,
+      "gap": 0.8,
+      "escape": 0.9,
+      "defend": 0.75,
+      "summon": 1.35,
+      "buff": 0.8,
+      "heal": 0.35,
+      "block": 0.5
+    }
+  },
+  "abilities": [
+    {
+      "id": "afterimage-step",
+      "name": "Afterimage Step",
+      "description": "Skips abruptly through a moment, leaving a delayed temporal silhouette behind.",
+      "type": "gap",
+      "cooldown": 2,
+      "cost": 8,
+      "cast": 0,
+      "range": [
+        0,
+        90
+      ],
+      "power": 1,
+      "sight": false,
+      "do": [
+        {
+          "type": "dash",
+          "distance": 34
+        },
+        {
+          "type": "summon",
+          "count": 1,
+          "duration": 75
+        }
+      ]
+    },
+    {
+      "id": "echo-strike",
+      "name": "Echo Strike",
+      "description": "A past version repeats the creature's strike after a short delay.",
+      "type": "damage",
+      "cooldown": 3,
+      "cost": 10,
+      "cast": 8,
+      "range": [
+        15,
+        115
+      ],
+      "power": 18,
+      "sight": true,
+      "do": [
+        {
+          "type": "damage",
+          "power": 18
+        },
+        {
+          "type": "fx",
+          "style": "temporal-crack"
+        }
+      ]
+    },
+    {
+      "id": "fracture-of-the-second",
+      "name": "Fracture of the Second",
+      "description": "The central eye opens. Blood-red cracks split the space around the target in a violent temporal rupture.",
+      "type": "damage",
+      "cooldown": 12,
+      "cost": 32,
+      "cast": 18,
+      "range": [
+        25,
+        145
+      ],
+      "power": 42,
+      "sight": true,
+      "do": [
+        {
+          "type": "area",
+          "radius": 46,
+          "power": 42
+        },
+        {
+          "type": "status",
+          "status": "slow",
+          "duration": 45
+        },
+        {
+          "type": "fx",
+          "style": "time-rift"
+        }
+      ]
+    },
+    {
+      "id": "collapse-of-echoes",
+      "name": "Collapse of Echoes",
+      "description": "All remaining temporal silhouettes collapse toward one point, striking from several directions at once.",
+      "type": "damage",
+      "cooldown": 16,
+      "cost": 38,
+      "cast": 12,
+      "range": [
+        0,
+        150
+      ],
+      "power": 50,
+      "sight": false,
+      "do": [
+        {
+          "type": "area",
+          "radius": 58,
+          "power": 50
+        },
+        {
+          "type": "fx",
+          "style": "temporal-collapse"
+        }
+      ]
+    },
+    {
+      "id": "split-presence",
+      "name": "Split Presence",
+      "description": "The creature distributes its existence across overlapping moments, causing some incoming attacks to pass through.",
+      "type": "defend",
+      "cooldown": 9,
+      "cost": 20,
+      "cast": 0,
+      "range": [
+        0,
+        0
+      ],
+      "power": 0.55,
+      "sight": false,
+      "do": [
+        {
+          "type": "rewind",
+          "duration": 28
+        },
+        {
+          "type": "fx",
+          "style": "phase-flicker"
+        }
+      ]
+    },
+    {
+      "id": "temporal-perimeter",
+      "name": "Temporal Perimeter",
+      "description": "Leaves several delayed echoes around the battlefield to pressure and gradually surround the opponent.",
+      "type": "summon",
+      "cooldown": 11,
+      "cost": 28,
+      "cast": 10,
+      "range": [
+        20,
+        125
+      ],
+      "power": 1,
+      "sight": false,
+      "do": [
+        {
+          "type": "summon",
+          "count": 3,
+          "duration": 90
+        },
+        {
+          "type": "zone",
+          "radius": 52,
+          "duration": 65
+        }
+      ]
+    }
+  ]
+}

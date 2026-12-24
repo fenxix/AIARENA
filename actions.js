@@ -47,3 +47,6 @@ add('dash', { power: [-600, 600, 300] }, (o, api, t, d) => { const s = api.self(
 add('teleport', { offset: [-80, 80, 12] }, (o, api, t, d) => { const s = api.self(), k = num(o.offset, -80, 80, 12) / (d || 1); api.move(t.x + (t.x - s.x) * k, t.y + (t.y - s.y) * k); });
 add('status', { who: ['target', 'self'], name: ['slow', 'stun', 'dodge'], seconds: [0.1, 10, 1] }, (o, api, t) => api.status(o.who === 'self' ? api.self().id : t.id, ['stun', 'slow', 'dodge'].includes(o.name) ? o.name : 'slow', num(o.seconds, .1, 10, 1)));
 add('fx', { type: ['burst', 'ring', 'rune'], size: [1, 60, 14], color: 'color' }, (o, api) => api.fx(['burst', 'ring', 'rune'].includes(o.type) ? o.type : 'burst', api.self().x, api.self().y, o.color, num(o.size, 1, 60, 14)));
+add('echo', { count: [1, 6, 1], seconds: [1, 10, 6] }, (o, api) => api.echo(num(o.count, 1, 6, 1), num(o.seconds, 1, 10, 6)), { v2: true, help: 'силуэты из прошлого повторяют ваши удары с задержкой' });
+add('collapse', { amount: [0, 60, 10] }, (o, api, t) => api.collapse(t, num(o.amount, 0, 60, 10)), { v2: true, help: 'все силуэты бьют в точку врага и исчезают' });
+add('phase', { chance: [0.1, 0.8, 0.5], seconds: [0.5, 6, 3] }, (o, api) => api.phase(num(o.chance, .1, .8, .5), num(o.seconds, .5, 6, 3)), { v2: true, help: 'часть атак проходит сквозь бойца' });

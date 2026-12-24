@@ -71,7 +71,7 @@ export function draw(ctx, world, fx, cam, shake) {
     if (f.status.stun) box('#ffc247', f.x - 1 + Math.sin(world.time * 10) * 5, y - 9, 2, 2);
   }
   for (const e of world.entities.values()) if (e.kind === 'shot') { box(e.color, e.x - e.r, e.y - e.r, e.r * 2, e.r * 2); box('#fff', e.x, e.y, 1, 1); }
-  for (const e of world.entities.values()) if (e.kind === 'minion') { ctx.globalAlpha = .55; for (const [px, py, c] of sprite(e.def)) box(c, e.x - 11 + px, e.y - 19 + py, 1, 1); }
+  for (const e of world.entities.values()) if (e.kind === 'minion' || e.kind === 'echo' || e.kind === 'clone') { ctx.globalAlpha = .55; for (const [px, py, c] of sprite(e.def)) box(c, e.x - 11 + px, e.y - 19 + py, 1, 1); }
   ctx.globalAlpha = 1;
   drawDecor(box, world, 'air');
   for (const p of fx) {
