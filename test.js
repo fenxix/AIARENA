@@ -166,3 +166,11 @@ test('генерация: ID чинится до сборки ZIP, имя не �
   assert.deepEqual(r.fighter.abilities.map(a => a.id), ['udar', 'udar_2', 'ability']);
   assert.deepEqual(r.fighter.abilities[0].do, [{ op: 'heal', amount: 1 }]);
 });
+
+test('ответ ИИ: неэкранированные кавычки в svg', async () => {
+  const { parseReply } = await import('./pack.js');
+  const bad = 'вот: {"svg":"<svg viewBox="0 0 96 96"><g id="a"></g></svg>","n":1}';
+  assert.equal(parseReply(bad).svg, "<svg viewBox='0 0 96 96'><g id='a'></g></svg>");
+  const good = JSON.stringify({ svg: '<svg id="a"></svg>' });
+  assert.equal(parseReply(good).svg, '<svg id="a"></svg>');
+});

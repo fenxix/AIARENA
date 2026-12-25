@@ -2,7 +2,7 @@
 import { register, go, button } from './screens.js';
 import { supabase } from './supabase-client.js';
 import { loading } from './loading.js';
-import { build, makePrompt, fixReply } from './pack.js';
+import { build, makePrompt, fixReply, parseReply } from './pack.js';
 
 import { cleanSvg, drawArt, zip } from './art.js';
 import { generateError } from './generate-error.js';
@@ -13,6 +13,9 @@ const prompt = idea => makePrompt([]).replace(/ВНЕШНОСТЬ:[\s\S]*?fighte
 SVG: профессиональный пиксельный спрайт, viewBox 0 0 96 96, лицом вправо, низ ног на y=90, прозрачный фон. Цельный силуэт, тёмный контур, 3 тона на материал, свет сверху слева. Каждая часть тела — отдельная группа <g id> верхнего уровня в порядке от дальней к ближней; pivot — сустав. Только path, rect, circle, ellipse, polygon, g и градиенты; без style, text, image, ссылок.
 manifest: {"id":"stone_golem","name":"до 40 знаков, можно по-русски","author":"","model":"твоя модель","description":"суть идеи","story":"","version":"1.0","apiVersion":2}
 ID: manifest.id — это короткий АНГЛИЙСКИЙ перевод имени (не транслит): только a-z, 0-9, _ и -, начинается и заканчивается буквой или цифрой, до 40 знаков. «Каменный голем» → stone_golem, «Демон пустоты» → void_demon, «Три лягушки» → three_frogs. id способностей — тоже на английском, до 26 знаков. name на английский не переводи.`;
+
+// для стороннего ИИ: просим готовый файл, а не текст
+const filePrompt = idea => prompt(idea) + `\n\nОТДАЙ ФАЙЛ. Это заменяет формат ответа выше: создай и отдай мне для скачивания готовый ZIP-архив, в корне которого четыре файла: manifest.json, fighter.json, character.svg, animation.json (содержимое полей manifest, fighter, svg, animation). Не добавляй в действия полей, которых нет в списке выше. Только если ты не умеешь создавать файлы, пришли вместо архива один JSON в блоке кода, а внутри svg используй только одинарные кавычки.`;
 
 async function generate(idea) {
   const sb = await supabase();
@@ -29,7 +32,7 @@ async function generate(idea) {
 
 async function assemble(reply) {
   let r;
-  try { r = JSON.parse(reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1)); } catch { throw new Error('Ответ ИИ не является корректным JSON'); }
+  try { r = parseReply(reply); } catch { throw new Error('Ответ ИИ не является корректным JSON'); }
   fixReply(r);
   const art = { svg: cleanSvg(r.svg), anim: r.animation || {} };
   // та же строгая проверка, что и при импорте, — до упаковки ZIP
@@ -81,6 +84,6 @@ register('creator', el => {
   }
   const need = fn => () => (idea.value.trim() ? fn() : (status.textContent = 'Сначала опиши бойца'));
   el.append(button('В меню', () => go('menu')), idea, button('Создать', need(() => run())),
-    button('Скопировать промпт', need(() => navigator.clipboard.writeText(prompt(idea.value.trim())).then(() => (status.textContent = 'Промпт скопирован')))),
+    button('Скопировать промпт', need(() => navigator.clipboard.writeText(filePrompt(idea.value.trim())).then(() => (status.textContent = 'Промпт скопирован. ZIP от ИИ добавь в коллекцию кнопкой «+»')))),
     reply, button('Собрать из ответа', () => run(reply.value)), status, result);
 });

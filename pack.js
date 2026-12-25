@@ -51,6 +51,7 @@ export async function readPack(files) {
   };
   const pack = { manifest: await json('manifest.json'), data: await json('fighter.json') };
   if (files.has(base + 'character.svg')) pack.art = { svg: await files.get(base + 'character.svg')(), anim: files.has(base + 'animation.json') ? await json('animation.json') : {} };
+  fixId(pack.manifest);
   build(pack, true);
   return pack;
 }
@@ -62,10 +63,14 @@ export const slug = (text, max = 40) => (typeof text === 'string' ? text : '').n
   .replace(/[\u0400-\u04ff]/g, c => LETTERS[c] ?? '').normalize('NFKD').replace(/[\u0300-\u036f'’`]/g, '')
   .replace(/[^a-z0-9_-]+/g, '_').replace(/_{2,}/g, '_').replace(/^[_-]+/, '').slice(0, max).replace(/[_-]+$/, '');
 
+export function fixId(m, random = Math.random) {
+  if (typeof m.id !== 'string' || !ID_OK.test(m.id)) m.id = [slug(m.id), slug(m.name)].find(id => /[a-z]/.test(id)) || `fighter_${random().toString(36).slice(2, 8).padEnd(6, '0')}`;
+}
+
 // Чинит ответ генератора до проверки и сборки ZIP. Отображаемые имена не меняются
 export function fixReply(r, random = Math.random) {
   const m = r.manifest ||= {};
-  if (typeof m.id !== 'string' || !ID_OK.test(m.id)) m.id = [slug(m.id), slug(m.name)].find(id => /[a-z]/.test(id)) || `fighter_${random().toString(36).slice(2, 8).padEnd(6, '0')}`;
+  fixId(m, random);
   if (m.apiVersion !== 1) m.apiVersion = 2;
   const used = new Set();
   (Array.isArray(r.fighter?.abilities) ? r.fighter.abilities : []).forEach((a, i) => {
@@ -82,6 +87,10 @@ export function fixReply(r, random = Math.random) {
   });
   return r;
 }
+
+// ИИ часто не экранирует кавычки внутри "svg" — тогда весь JSON не читается
+export const parseReply = text => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)
+  .replace(/("svg"\s*:\s*")(<svg[\s\S]*?<\/svg>)(?=")/, (_, key, svg) => key + svg.replace(/(?<!\\)"/g, "'")));
 
 export function build({ manifest: m, data: d, art }, strict = false) {
   need(m && typeof m.id === 'string' && /^[\w-]{1,40}$/.test(m.id), 'manifest.json', 'id: латиница, цифры, - и _');
