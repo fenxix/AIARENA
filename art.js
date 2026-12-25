@@ -43,6 +43,7 @@ export function drawArt(ctx, art, state = 'idle', t = 0, size = 32) {
   else ctx.scale(k, k);
   if (art.type === 'fly') ctx.translate(0, Math.sin(t * 4) * 6 - 6);
   else if (move && art.type !== 'snake') ctx.translate(0, -Math.abs(s) * 3);
+  ctx.translate(-48, -90); // точка ног картинки 96×96 — в начало координат
   const count = {};
   for (const { img, role, pivot: [px, py] } of art.layers) {
     if (!img.complete || !img.naturalWidth) continue;
